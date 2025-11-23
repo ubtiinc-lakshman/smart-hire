@@ -18,4 +18,5 @@ pydantic-settings
 sentence-transformers
 Jinja2
 bcrypt
-
+pydantic[email]
+ 

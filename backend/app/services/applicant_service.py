@@ -6,7 +6,7 @@ from sqlalchemy import text
 from datetime import datetime
 from .aishortlist import evaluate_resume_match  # Ensure this import is correct
 from typing import List
-from fastapi import HTTPException, Depends
+from fastapi import HTTPException, UploadFile, Depends
 from app.db.connection import get_db
 
 # Setup logging configuration
