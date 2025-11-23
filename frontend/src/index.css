@@ -1,0 +1,18 @@
+/* src/index.css */
+
+/* Tailwind base (if not already present) */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- App-specific fallback styles ---- */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Fallback background color to avoid white flash or white band */
+body {
+  background-color: #0f1724; /* dark fallback, matches dark:bg-gray-900 */
+}
