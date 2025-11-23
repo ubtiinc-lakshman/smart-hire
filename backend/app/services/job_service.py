@@ -12,44 +12,43 @@ from typing import Optional, List, Dict, Any
 
 def get_active_jobs(db: Session) -> List[Dict[str, Any]]:
     query = text("""
-        SELECT 
+        SELECT
             job_id, created_by, title, job_code, department, location,
             employment_type, experience_required, salary_range, jd,
             key_skills, additional_skills, openings, posted_date,
-            closing_date, status, approved_by, approved_date
-        FROM jobs 
+            closing_date, status, approved_by, approved_date, jd_id
+        FROM jobs
         WHERE status = 'open'
         ORDER BY posted_date DESC
     """)
     result = db.execute(query).mappings().fetchall()
     return [dict(row) for row in result]
-
-
-def create_job(db: Session, job: JobCreate) -> Dict[str, Any]:
+ 
+ 
+def create_job(db: Session, job: JobCreate, jd_id: int) -> Dict[str, Any]:
     if job.approved_by:
-        user_check = db.execute(
-            text("SELECT emp_id FROM users WHERE emp_id = :emp_id"),
-            {"emp_id": job.approved_by}
-        ).fetchone()
+        user_check = db.execute(text("SELECT emp_id FROM users WHERE emp_id = :emp_id"),
+                                {"emp_id": job.approved_by}).fetchone()
         if not user_check:
             raise HTTPException(status_code=400, detail=f"Approver with emp_id {job.approved_by} not found.")
-
+ 
     insert_query = text("""
         INSERT INTO jobs (
-            created_by, title, job_code, department, location, employment_type,
+            jd_id, created_by, title, job_code, department, location, employment_type,
             experience_required, salary_range, jd, key_skills, additional_skills,
             openings, posted_date, closing_date, status, approved_by, approved_date
         ) VALUES (
-            :created_by, :title, :job_code, :department, :location, :employment_type,
+            :jd_id, :created_by, :title, :job_code, :department, :location, :employment_type,
             :experience_required, :salary_range, :jd, :key_skills, :additional_skills,
             :openings, :posted_date, :closing_date, :status, :approved_by, :approved_date
         )
     """)
-
+ 
     posted_date = job.posted_date or datetime.now()
-
+ 
     try:
         db.execute(insert_query, {
+            "jd_id": jd_id,
             "created_by": job.created_by,
             "title": job.title,
             "job_code": job.job_code,
@@ -66,13 +65,24 @@ def create_job(db: Session, job: JobCreate) -> Dict[str, Any]:
             "closing_date": job.closing_date,
             "status": job.status,
             "approved_by": job.approved_by,
-            "approved_date": job.approved_date
+            "approved_date": job.approved_date,
         })
         db.commit()
-        return {"message": "Job created successfully", "status": "success"}
+        return {"message": "Job created successfully", "jd_id": jd_id}
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Error creating job: {str(e)}")
+ 
+ 
+def close_job(db: Session, jd_id: int, closing_date: datetime):
+    result = db.execute(text("""
+        UPDATE jobs
+        SET closing_date = :closing_date, status = 'closed'
+        WHERE jd_id = :jd_id AND (closing_date IS NULL OR closing_date > GETDATE())
+    """), {"jd_id": jd_id, "closing_date": closing_date})
+    if result.rowcount == 0:
+        raise HTTPException(404, "Job not found or already closed")
+    db.commit()
 
 
 def get_job_by_id(db: Session, job_id: int) -> Dict[str, Any]:
@@ -339,25 +349,36 @@ def update_job_request(db: Session, jd_id: int, payload: JobRequestUpdate) -> Jo
 
 
 
-def get_all_approved_requests(db: Session) -> List[Dict[str, Any]]:
+
+def get_all_approved_requests(db: Session, management_approval: Optional[bool] = None) -> List[Dict[str, Any]]:
     """
-    Return all Job_Request rows where management_approval is true (1).
+    Return Job_Request rows filtered by management_approval.
+    If management_approval is None, return all rows.
     """
-    sql = "SELECT * FROM Job_Request WHERE management_approval = :approved ORDER BY JD_ID DESC"
     try:
-        rows = db.execute(text(sql), {"approved": 1}).mappings().fetchall()
+        if management_approval is None:
+            sql = "SELECT * FROM Job_Request ORDER BY JD_ID DESC"
+            params = {}
+        else:
+            sql = "SELECT * FROM Job_Request WHERE management_approval = :approved ORDER BY JD_ID DESC"
+            params = {"approved": 1 if management_approval else 0}
+
+        rows = db.execute(text(sql), params).mappings().fetchall()
         result: List[Dict[str, Any]] = []
         for r in rows:
             d = dict(r)
-            d["management_approval"] = bool(d.get("management_approval"))
+            # ensure returned value is boolean (True/False) for management_approval column
+            if "management_approval" in d:
+                d["management_approval"] = bool(d.get("management_approval"))
             result.append(d)
         return result
+
+    except HTTPException:
+        raise
     except Exception as e:
-        # let caller handle HTTPExceptions; wrap other exceptions
-        raise HTTPException(status_code=500, detail=f"Failed to fetch approved requests: {str(e)}")
-    
-
-
+        # bubble up as HTTPException so callers get a proper 500
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            detail=f"Failed to fetch job requests: {str(e)}")
 
 
     

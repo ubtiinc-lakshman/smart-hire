@@ -1,7 +1,8 @@
-# app/api/v1/hr/job.py
-from fastapi import APIRouter, Depends, HTTPException, Query, Body
+from fastapi import APIRouter, Depends, HTTPException, Query, Body, status
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from typing import List, Dict, Any, Optional
+from datetime import datetime
 
 from app.db.connection import get_db
 from app.api.v1.hr.schemas import (
@@ -16,6 +17,7 @@ from app.services.job_service import (
     create_job,
     get_active_jobs,
     get_job_by_id,
+    close_job,
     # Job requests
     create_job_request,
     get_job_request_by_id,
@@ -24,7 +26,7 @@ from app.services.job_service import (
     update_job_request_approval,
     delete_job_request,
     update_job_request,
-    get_all_approved_requests
+    get_all_approved_requests,
 )
 
 router = APIRouter(tags=["HR Jobs & Job Requests"])
@@ -45,23 +47,48 @@ def add_job_request(payload: JobRequestCreate, db: Session = Depends(get_db)):
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
-    
 
 
-
-
-@router.get("/request/approved", response_model=List[JobRequestResponse])
-def get_approved_requests(db: Session = Depends(get_db)):
+@router.get("/request", response_model=List[JobRequestResponse])
+def get_job_requests(
+    approved: Optional[bool] = Query(None, description="Filter by approval: true/false/null"),
+    db: Session = Depends(get_db)
+):
     """
-    GET /approved
-    Return all job requests that have management_approval = true.
+    Return job requests; optional filter by `approved`.
+    Example: /request?approved=true
     """
     try:
-        return get_all_approved_requests(db)
+        return list_job_requests(db, approved)
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/request/approved", response_model=List[JobRequestResponse])
+def get_approved_requests(
+    management_approval: Optional[bool] = Query(
+        None,
+        description="Filter by management_approval. Pass `true` to fetch approved, `false` for not approved. Omit to fetch all."
+    ),
+    db: Session = Depends(get_db),
+):
+    """
+    GET /request/approved
+    Return job requests filtered by management_approval when provided.
+    Examples:
+     - /request/approved?management_approval=true
+     - /request/approved?management_approval=false
+     - /request/approved           -> returns all
+    """
+    try:
+        return get_all_approved_requests(db, management_approval)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # preserve stack for debugging while returning 500 to client
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
 
 
 @router.get("/request/by-username", response_model=List[JobRequestResponse])
@@ -83,22 +110,7 @@ def list_requests_by_username(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/request", response_model=List[JobRequestResponse])
-def list_all_job_requests(
-    approved: Optional[bool] = Query(None, description="Filter by management approval: true/false"),
-    db: Session = Depends(get_db),
-):
-    """
-    Return all job requests. Use `?approved=true` or `?approved=false` to filter.
-    """
-    try:
-        return list_job_requests(db, approved)
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
+# Per-JD dynamic endpoints (kept after list/filter routes to avoid collision)
 @router.get("/request/{jd_id}", response_model=JobRequestResponse)
 def read_job_request(jd_id: int, db: Session = Depends(get_db)):
     """Fetch a single job request by JD_ID."""
@@ -150,14 +162,15 @@ def edit_job_request(jd_id: int, payload: JobRequestUpdate, db: Session = Depend
 #        JOB POSTING ENDPOINTS
 # ==============================
 
-@router.post("/", status_code=201, response_model=Dict[str, Any])
-def add_job(job: JobCreate, db: Session = Depends(get_db)):
-    """
-    Create a new Job Posting (in jobs table).
-    """
+@router.post("/", status_code=201)
+def add_job(
+    job: JobCreate,
+    jd_id: int = Body(..., embed=True),  # Required: sent from frontend
+    db: Session = Depends(get_db)
+):
+    """Create job posting and link to JD via jd_id"""
     try:
-        result = create_job(db, job)
-        return {"message": "Job created successfully", "data": result}
+        return create_job(db, job, jd_id)
     except HTTPException:
         raise
     except Exception as exc:
@@ -170,6 +183,57 @@ def list_active_jobs(db: Session = Depends(get_db)):
     try:
         jobs = get_active_jobs(db)
         return {"active_jobs": jobs}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# Dynamic job-status / close / read endpoints are placed after the static endpoints
+@router.get("/status/{jd_id}")
+def get_job_status(jd_id: int, db: Session = Depends(get_db)):
+    """
+    Returns the current status of a job by jd_id
+    If no job exists → returns {"status": "not_posted"}
+    """
+    try:
+        query = text("""
+            SELECT status, closing_date
+            FROM jobs
+            WHERE jd_id = :jd_id
+        """)
+        result = db.execute(query, {"jd_id": jd_id}).mappings().fetchone()
+
+        if not result:
+            return {"status": "not_posted", "closing_date": None}
+
+        status_val = result["status"]
+        closing_date = result["closing_date"]
+
+        # If status is open but closing_date passed → treat as closed
+        if status_val == "open" and closing_date and closing_date <= datetime.now():
+            return {"status": "closed", "closing_date": str(closing_date)}
+
+        return {
+            "status": status_val if status_val in ["open", "closed"] else "not_posted",
+            "closing_date": str(closing_date) if closing_date else None
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.patch("/{jd_id}/close")
+def close_job_route(
+    jd_id: int,
+    closing_date: datetime = Body(..., embed=True),
+    db: Session = Depends(get_db)
+):
+    """Close job using JD_ID (not job_id)"""
+    try:
+        close_job(db, jd_id, closing_date)
+        return {"message": "Job closed successfully", "status": "closed"}
     except HTTPException:
         raise
     except Exception as exc:
@@ -189,16 +253,10 @@ def read_job(job_id: int, db: Session = Depends(get_db)):
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Database error: {str(exc)}") from exc
-
-
-
-
-        
     
 
 
 
 
 
-
-
+       
