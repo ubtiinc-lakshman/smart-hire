@@ -15,7 +15,7 @@ from fastapi import (
     status,
     Request,
 )
-from fastapi.responses import StreamingResponse, RedirectResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -141,9 +141,9 @@ async def bulk_applicants(
 
 # -------------------------
 # GET /api/v1/applicants/applicants/{applicant_id}/resume
-# Now: redirect to Blob URL instead of reading local file
+# Now: return JSON with Blob URL (no redirect) so Swagger is happy
 # -------------------------
-@router.get("/{applicant_id}/resume", summary="Open applicant resume (redirect to Blob URL)")
+@router.get("/{applicant_id}/resume", summary="Get applicant resume URL (Blob URL)")
 async def open_applicant_resume(applicant_id: int, db: Session = Depends(get_db)):
     try:
         resume_url = get_resume_posix_path_by_applicant_id(db, applicant_id)
@@ -154,13 +154,16 @@ async def open_applicant_resume(applicant_id: int, db: Session = Depends(get_db)
     if not resume_url:
         raise HTTPException(status_code=404, detail=f"Resume not found for applicant_id={applicant_id}")
 
-    # If your DB now stores Azure Blob URLs in applicants.resume_url, we just redirect there
-    return RedirectResponse(url=resume_url, status_code=307)
+    # Return JSON instead of HTTP redirect, so Swagger / fetch() work cleanly
+    return {
+        "applicant_id": applicant_id,
+        "resume_url": resume_url,
+    }
 
 
 # -------------------------
 # GET /api/v1/applicants/applicants/{applicant_id}/resume-url
-# Returns the stored resume_url (Blob URL)
+# You can keep this as a simple alias / helper
 # -------------------------
 @router.get("/{applicant_id}/resume-url", summary="Get stored resume URL for applicant")
 async def get_applicant_resume_url(applicant_id: int, db: Session = Depends(get_db)):
