@@ -7,13 +7,11 @@ import urllib.parse
 
 
 
-# Simple pymssql connection string - no ODBC driver needed
+# Simple pymssql connection string 
 connection_string = (
     f"mssql+pymssql://{settings.DB_USER}:{urllib.parse.quote_plus(settings.DB_PASSWORD)}"
     f"@{settings.DB_SERVER}:{settings.DB_PORT}/{settings.DB_NAME}"
 )
-# URL-encode the ODBC connection string
-quoted_odbc_string = urllib.parse.quote_plus(connection_string)
 
 
 # Create SQLAlchemy engine with pymssql
