@@ -9,7 +9,6 @@ python-json-logger
 python-dotenv
 pypdf
 PyPDF2
-pyodbc
 msgraph-sdk
 pillow
 numpy
