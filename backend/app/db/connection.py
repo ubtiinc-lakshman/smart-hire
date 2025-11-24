@@ -1,48 +1,51 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from fastapi import HTTPException  # Add this import to fix the error
+from sqlalchemy.engine import URL
+from fastapi import HTTPException
 from app.config import settings
+import urllib.parse
 
-# # Build the connection string
-# DATABASE_URL = (
-#     f"mssql+pyodbc://{settings.DB_USER}:{settings.DB_PASSWORD}"
-#     f"@{settings.DB_SERVER}:{settings.DB_PORT}/{settings.DB_NAME}"
-#     "?driver=ODBC+Driver+17+for+SQL+Server"
-# )
+# Build the ODBC connection string
+odbc_connection_string = (
+    "DRIVER={ODBC Driver 18 for SQL Server};"
+    f"SERVER={settings.DB_SERVER},{settings.DB_PORT};"
+    f"DATABASE={settings.DB_NAME};"
+    f"UID={settings.DB_USER};"
+    f"PWD={settings.DB_PASSWORD};"
+    "Encrypt=yes;"
+    "TrustServerCertificate=no;"
+    "Connection Timeout=60;"
+)
 
-DATABASE_URL = (
-    "mssql+pyodbc://portaladminuser:UBTI%402025acp@saileedevdb.cb2y0uaqu31r.us-east-2.rds.amazonaws.com:1433/ubtihiringportal?driver=ODBC+Driver+17+for+SQL+Server"
+# URL-encode the ODBC connection string
+quoted_odbc_string = urllib.parse.quote_plus(odbc_connection_string)
+
+# Create a SQLAlchemy URL object using odbc_connect
+connection_url = URL.create(
+    "mssql+pyodbc",
+    query={"odbc_connect": quoted_odbc_string},
 )
 
 # Create SQLAlchemy engine
-engine = create_engine(DATABASE_URL, echo=True, fast_executemany=True)
+engine = create_engine(
+    connection_url,
+    echo=True,
+    fast_executemany=True,
+)
 
 # Session maker
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Dependency for FastAPI
 def get_db():
-    try:
-        db = SessionLocal()
-        yield db
-    except Exception as e:
-        # Handle any database connection error and raise an HTTPException
-        raise HTTPException(
-            status_code=500,
-            detail=f"Database connection error: {str(e)}"
-        )
-    finally:
-        db.close() 
-
-
-
-
-
-
-
-
-
-
-
-
-
+  try:
+      db = SessionLocal()
+      yield db
+  except Exception as e:
+      # Handle any database connection error and raise an HTTPException
+      raise HTTPException(
+          status_code=500,
+          detail=f"Database connection error: {str(e)}",
+      )
+  finally:
+      db.close()
