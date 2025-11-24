@@ -50,7 +50,7 @@
 // //   modifiedBy?: string;
 // // };
 
-// // const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+// // const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 // // const PAGE_SIZE = 7;
 
 // // function getStatusBadgeStyle(status: string | undefined) {
@@ -583,7 +583,7 @@
 //   modifiedBy?: string;
 // };
 
-// const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+// const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 // const PAGE_SIZE = 7;
 
 // function getStatusBadgeStyle(status: string | undefined) {
@@ -1116,7 +1116,7 @@
 //   modifiedBy?: string;
 // };
 
-// const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+// const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 // const PAGE_SIZE = 7;
 
 // function getStatusBadgeStyle(status: string | undefined) {
@@ -1846,7 +1846,7 @@ type Row = {
   modifiedBy?: string;
 };
 
-const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 const PAGE_SIZE = 7;
 
 function getStatusBadgeStyle(status: string | undefined) {

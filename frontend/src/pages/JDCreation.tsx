@@ -42,7 +42,7 @@
 // //   management_approval: boolean;
 // // };
 
-// // const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+// // const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 
 // // /* Helper */
 // // function formatDateShort(iso?: string) {
@@ -1125,7 +1125,7 @@
 //   management_approval: boolean;
 // };
 
-// const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+// const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 
 // /* Helper */
 // function formatDateShort(iso?: string) {
@@ -2247,7 +2247,7 @@ type JobRequestDto = {
   management_approval: boolean;
 };
 
-const BASE = "http://98.70.241.194:8000/api/v1/hr/jobs";
+const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 
 /* Helper */
 function formatDateShort(iso?: string) {

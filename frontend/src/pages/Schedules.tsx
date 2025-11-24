@@ -167,7 +167,7 @@
 // };
 
 // const PAGE_SIZE = 10;
-// const API_HOST = "http://98.70.241.194:8000";
+// const API_HOST = "https://smarthire-api.azurewebsites.net";
 
 // export default function Schedules() {
 //   const stored = useMemo(() => {
@@ -727,7 +727,7 @@
 //   };
 
 //   // Open resume in new tab. Now hits:
-//   // http://98.70.241.194:8000/api/v1/applicants/applicants/{applicant_id}/resume
+//   // https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/{applicant_id}/resume
 //   // and opens that URL in a new tab.
 //   const openResume = (raw: any) => {
 //     // Many possible shapes — try to find applicant id in common places
@@ -757,7 +757,7 @@
 //     }
 
 //     const applicantId = String(appId);
-//     const resumeUrl = `http://98.70.241.194:8000/api/v1/applicants/applicants/${applicantId}/resume`;
+//     const resumeUrl = `https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/${applicantId}/resume`;
  
 //     // `${API_HOST}/api/v1/applicants/applicants/${encodeURIComponent(
 //     //   applicantId
@@ -1473,7 +1473,7 @@ const addDurationToIso = (isoDate: string, duration: string) => {
 };
 
 const PAGE_SIZE = 10;
-const API_HOST = "http://98.70.241.194:8000";
+const API_HOST = "https://smarthire-api.azurewebsites.net";
 
 export default function Schedules() {
   const stored = useMemo(() => {
@@ -2033,7 +2033,7 @@ export default function Schedules() {
   };
 
   // Open resume in new tab. Now hits:
-  // http://98.70.241.194:8000/api/v1/applicants/applicants/{applicant_id}/resume
+  // https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/{applicant_id}/resume
   // and opens that URL in a new tab.
   const openResume = (raw: any) => {
     // Many possible shapes — try to find applicant id in common places
@@ -2063,7 +2063,7 @@ export default function Schedules() {
     }
 
     const applicantId = String(appId);
-    const resumeUrl = `http://98.70.241.194:8000/api/v1/applicants/applicants/${applicantId}/resume`;
+    const resumeUrl = `https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/${applicantId}/resume`;
  
     // Open in new tab
     window.open(resumeUrl, "_blank");
@@ -2248,14 +2248,14 @@ export default function Schedules() {
                         </button>
 
                         {/* Eye opens resume (now opens applicant resume endpoint) */}
-                        <button
+                        {/* <button
                           onClick={() => openResume(s.__raw)}
                           title="View CV"
                           aria-label="View CV"
                           className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition shadow-sm"
                         >
                           <Eye className="w-4 h-4 text-gray-700 dark:text-gray-200" />
-                        </button>
+                        </button> */}
 
                         {/* FileText opens associated job */}
                         <button

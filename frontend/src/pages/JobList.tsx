@@ -22,9 +22,9 @@
 
 // type Job = Record<string, any>;
 
-// const BACKEND_URL = "http://98.70.241.194:8000/api/v1/hr/jobs/";
+// const BACKEND_URL = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs/";
 // const APPLICANTS_URL =
-//   "http://98.70.241.194:8000/api/v1/applicants/applicants/job/";
+//   "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/job/";
 
 // /* ------------------------------- Helpers ----------------------------------- */
 
@@ -565,9 +565,9 @@
  
 // type Job = Record<string, any>;
  
-// const BACKEND_URL = "http://98.70.241.194:8000/api/v1/hr/jobs/";
+// const BACKEND_URL = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs/";
 // const APPLICANTS_URL =
-//   "http://98.70.241.194:8000/api/v1/applicants/applicants/job/";
+//   "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/job/";
  
 // /* ------------------------------- Helpers ----------------------------------- */
  
@@ -1105,9 +1105,9 @@ import { useNavigate } from "react-router-dom";
 
 type Job = Record<string, any>;
 
-const BACKEND_URL = "http://98.70.241.194:8000/api/v1/hr/jobs/";
+const BACKEND_URL = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs/";
 const APPLICANTS_URL =
-  "http://98.70.241.194:8000/api/v1/applicants/applicants/job/";
+  "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/job/";
 
 /* ------------------------------- Helpers ----------------------------------- */
 
