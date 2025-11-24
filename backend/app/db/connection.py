@@ -5,32 +5,26 @@ from fastapi import HTTPException
 from app.config import settings
 import urllib.parse
 
-# Build the ODBC connection string
-odbc_connection_string = (
-    "DRIVER={ODBC Driver 18 for SQL Server};"
-    f"SERVER={settings.DB_SERVER},{settings.DB_PORT};"
-    f"DATABASE={settings.DB_NAME};"
-    f"UID={settings.DB_USER};"
-    f"PWD={settings.DB_PASSWORD};"
-    "Encrypt=yes;"
-    "TrustServerCertificate=no;"
-    "Connection Timeout=60;"
-)
 
+
+# Simple pymssql connection string - no ODBC driver needed
+connection_string = (
+    f"mssql+pymssql://{settings.DB_USER}:{urllib.parse.quote_plus(settings.DB_PASSWORD)}"
+    f"@{settings.DB_SERVER}:{settings.DB_PORT}/{settings.DB_NAME}"
+)
 # URL-encode the ODBC connection string
-quoted_odbc_string = urllib.parse.quote_plus(odbc_connection_string)
+quoted_odbc_string = urllib.parse.quote_plus(connection_string)
 
-# Create a SQLAlchemy URL object using odbc_connect
-connection_url = URL.create(
-    "mssql+pyodbc",
-    query={"odbc_connect": quoted_odbc_string},
-)
 
-# Create SQLAlchemy engine
+# Create SQLAlchemy engine with pymssql
 engine = create_engine(
-    connection_url,
+    connection_string,
     echo=True,
-    fast_executemany=True,
+    pool_pre_ping=True,  # Better than fast_executemany for pymssql
+    connect_args={
+        "login_timeout": 60,
+        "timeout": 60,
+    }
 )
 
 # Session maker
