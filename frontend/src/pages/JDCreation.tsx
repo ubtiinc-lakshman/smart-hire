@@ -42,7 +42,7 @@
 // //   management_approval: boolean;
 // // };
 
-// // const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
+// // const BASE = "http://localhost:8000/api/v1/hr/jobs";
 
 // // /* Helper */
 // // function formatDateShort(iso?: string) {
@@ -1125,7 +1125,7 @@
 //   management_approval: boolean;
 // };
 
-// const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
+// const BASE = "http://localhost:8000/api/v1/hr/jobs";
 
 // /* Helper */
 // function formatDateShort(iso?: string) {
@@ -2247,8 +2247,8 @@ type JobRequestDto = {
   management_approval: boolean;
 };
 
-const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
-
+const BASE = "http://localhost:8000/api/v1/hr/jobs";
+//const BASE = "https://98.70.241.194/api/v1/hr/jobs"
 /* Helper */
 function formatDateShort(iso?: string) {
   if (!iso) return "-";
@@ -2875,7 +2875,7 @@ export default function JDCreation({ hideHeader = false }: { hideHeader?: boolea
   const pageRows = filteredRows.slice(startIndex, endIndex);
 
   return (
-    <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div className="p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       <div className="max-w-7xl mx-auto">
         {/* header: hidden when hideHeader === true */}
         {!hideHeader && (

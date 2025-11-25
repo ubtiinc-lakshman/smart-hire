@@ -78,24 +78,52 @@
 //   }
 // };
 
+// /**
+//  * formatTimeRange: Always formats times using TIMEZONE (Asia/Kolkata).
+//  * If start and end are same clock time in that timezone, returns single time.
+//  * Uses Intl.DateTimeFormat.formatToParts to reliably extract hour/minute/AMPM
+//  * in the target timezone (avoids depending on the browser's local TZ).
+//  */
 // const formatTimeRange = (startIso: string, endIso: string) => {
 //   try {
 //     const start = new Date(startIso);
 //     const end = new Date(endIso);
 //     if (isNaN(start.getTime()) || isNaN(end.getTime())) return "";
 
-//     const fmt: Intl.DateTimeFormatOptions = {
+//     const fmtOptions: Intl.DateTimeFormatOptions = {
 //       hour: "2-digit",
 //       minute: "2-digit",
 //       hour12: true,
 //       timeZone: TIMEZONE,
 //     };
 
-//     const startKey = `${start.getHours()}:${start.getMinutes()}`;
-//     const endKey = `${end.getHours()}:${end.getMinutes()}`;
+//     const formatter = new Intl.DateTimeFormat("en-IN", fmtOptions);
 
-//     const startStr = start.toLocaleTimeString("en-IN", fmt);
-//     const endStr = end.toLocaleTimeString("en-IN", fmt);
+//     const partsStart = formatter.formatToParts(start).reduce(
+//       (acc: any, part) => {
+//         if (part.type === "hour") acc.hour = part.value;
+//         if (part.type === "minute") acc.minute = part.value;
+//         if (part.type === "dayPeriod") acc.dayPeriod = part.value;
+//         return acc;
+//       },
+//       { hour: "", minute: "", dayPeriod: "" }
+//     );
+
+//     const partsEnd = formatter.formatToParts(end).reduce(
+//       (acc: any, part) => {
+//         if (part.type === "hour") acc.hour = part.value;
+//         if (part.type === "minute") acc.minute = part.value;
+//         if (part.type === "dayPeriod") acc.dayPeriod = part.value;
+//         return acc;
+//       },
+//       { hour: "", minute: "", dayPeriod: "" }
+//     );
+
+//     const startKey = `${partsStart.hour}:${partsStart.minute} ${partsStart.dayPeriod}`;
+//     const endKey = `${partsEnd.hour}:${partsEnd.minute} ${partsEnd.dayPeriod}`;
+
+//     const startStr = formatter.format(start);
+//     const endStr = formatter.format(end);
 
 //     if (startKey === endKey) return startStr;
 //     return `${startStr} - ${endStr}`;
@@ -167,7 +195,7 @@
 // };
 
 // const PAGE_SIZE = 10;
-// const API_HOST = "https://smarthire-api.azurewebsites.net";
+// const API_HOST = "http://localhost:8000";
 
 // export default function Schedules() {
 //   const stored = useMemo(() => {
@@ -727,7 +755,7 @@
 //   };
 
 //   // Open resume in new tab. Now hits:
-//   // https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/{applicant_id}/resume
+//   // http://localhost:8000/api/v1/applicants/applicants/{applicant_id}/resume
 //   // and opens that URL in a new tab.
 //   const openResume = (raw: any) => {
 //     // Many possible shapes — try to find applicant id in common places
@@ -757,12 +785,8 @@
 //     }
 
 //     const applicantId = String(appId);
-//     const resumeUrl = `https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/${applicantId}/resume`;
+//     const resumeUrl = `http://localhost:8000/api/v1/applicants/applicants/${applicantId}/resume`;
  
-//     // `${API_HOST}/api/v1/applicants/applicants/${encodeURIComponent(
-//     //   applicantId
-//     // )}/resume`;
-
 //     // Open in new tab
 //     window.open(resumeUrl, "_blank");
 //   };
@@ -1473,7 +1497,7 @@ const addDurationToIso = (isoDate: string, duration: string) => {
 };
 
 const PAGE_SIZE = 10;
-const API_HOST = "https://smarthire-api.azurewebsites.net";
+const API_HOST = "http://localhost:8000";
 
 export default function Schedules() {
   const stored = useMemo(() => {
@@ -1517,6 +1541,12 @@ export default function Schedules() {
   const [jobViewRaw, setJobViewRaw] = useState<any | null>(null);
   const [jobLoading, setJobLoading] = useState(false);
   const [jobError, setJobError] = useState<string | null>(null);
+
+  // NEW: resume modal state
+  const [resumeModalOpen, setResumeModalOpen] = useState(false);
+  const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const [resumeLoading, setResumeLoading] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
 
   // pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -1760,12 +1790,15 @@ export default function Schedules() {
 
     return [...list].sort(
       (a, b) =>
-        new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime()
+        new Date(a.scheduledStart).getTime() -
+        new Date(b.scheduledStart).getTime()
     );
   }, [mySchedules, statusFilter, search]);
 
-  const upcomingCount = mySchedules.filter((s) => s.status === "upcoming").length;
-  const completedCount = mySchedules.filter((s) => s.status === "completed").length;
+  const upcomingCount = mySchedules.filter((s) => s.status === "upcoming")
+    .length;
+  const completedCount = mySchedules.filter((s) => s.status === "completed")
+    .length;
 
   const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / PAGE_SIZE));
   useEffect(() => {
@@ -1798,17 +1831,29 @@ export default function Schedules() {
       schedule.technicalScore !== undefined ? String(schedule.technicalScore) : ""
     );
     setCommunicationScore(
-      schedule.communicationScore !== undefined ? String(schedule.communicationScore) : ""
+      schedule.communicationScore !== undefined
+        ? String(schedule.communicationScore)
+        : ""
     );
     setProblemSolvingScore(
-      schedule.problemSolvingScore !== undefined ? String(schedule.problemSolvingScore) : ""
+      schedule.problemSolvingScore !== undefined
+        ? String(schedule.problemSolvingScore)
+        : ""
     );
     setDomainKnowledgeScore(
-      schedule.domainKnowledgeScore !== undefined ? String(schedule.domainKnowledgeScore) : ""
+      schedule.domainKnowledgeScore !== undefined
+        ? String(schedule.domainKnowledgeScore)
+        : ""
     );
-    setTeamFitScore(schedule.teamFitScore !== undefined ? String(schedule.teamFitScore) : "");
-    setAttitudeScore(schedule.attitudeScore !== undefined ? String(schedule.attitudeScore) : "");
-    setFinalRating(schedule.finalRating !== undefined ? String(schedule.finalRating) : "");
+    setTeamFitScore(
+      schedule.teamFitScore !== undefined ? String(schedule.teamFitScore) : ""
+    );
+    setAttitudeScore(
+      schedule.attitudeScore !== undefined ? String(schedule.attitudeScore) : ""
+    );
+    setFinalRating(
+      schedule.finalRating !== undefined ? String(schedule.finalRating) : ""
+    );
 
     setFeedbackModalOpen(true);
   };
@@ -1936,7 +1981,7 @@ export default function Schedules() {
       const json = await resp.json();
       // The API returns { active_jobs: [...] } or an array
       const arr: JobItem[] =
-        (json?.active_jobs && Array.isArray(json.active_jobs))
+        json?.active_jobs && Array.isArray(json.active_jobs)
           ? json.active_jobs
           : Array.isArray(json)
           ? json
@@ -2032,11 +2077,18 @@ export default function Schedules() {
     setJobLoading(false);
   };
 
-  // Open resume in new tab. Now hits:
-  // https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/{applicant_id}/resume
-  // and opens that URL in a new tab.
-  const openResume = (raw: any) => {
-    // Many possible shapes — try to find applicant id in common places
+  // NEW: close resume modal helper
+  const closeResumeModal = () => {
+    setResumeModalOpen(false);
+    setResumeUrl(null);
+    setResumeError(null);
+    setResumeLoading(false);
+  };
+
+  // Updated: Open resume in popup and show PDF via iframe
+  // API: /api/v1/applicants/applicants/{applicant_id}/resume
+  const openResume = async (raw: any) => {
+    // Try to find applicant id in common places
     const appId =
       raw?.application?.applicant_id ??
       raw?.application?.applicantId ??
@@ -2050,23 +2102,54 @@ export default function Schedules() {
       raw?.application?.applicant_id;
 
     if (!appId) {
-      // fallback: try schedule-level candidate id keys
-      const fallbackId =
-        raw?.application?.applicant_id ??
-        raw?.application?.applicantId ??
-        raw?.applicant_id ??
-        raw?.applicantId;
-      if (!fallbackId) {
-        alert("Applicant ID not found. Cannot open resume.");
-        return;
-      }
+      await Swal.fire({
+        icon: "error",
+        title: "Resume not available",
+        text: "Applicant ID not found for this schedule.",
+        confirmButtonColor: "#dc2626",
+      });
+      return;
     }
 
     const applicantId = String(appId);
-    const resumeUrl = `https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/${applicantId}/resume`;
- 
-    // Open in new tab
-    window.open(resumeUrl, "_blank");
+
+    setResumeModalOpen(true);
+    setResumeLoading(true);
+    setResumeUrl(null);
+    setResumeError(null);
+
+    try {
+      const resp = await fetch(
+        `${API_HOST}/api/v1/applicants/applicants/${applicantId}/resume`,
+        {
+          method: "GET",
+          headers: {
+            accept: "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        }
+      );
+
+      if (!resp.ok) {
+        const txt = await resp.text();
+        throw new Error(`Failed to fetch resume: ${resp.status} - ${txt}`);
+      }
+
+      const json = await resp.json();
+      const url = json?.resume_url;
+
+      if (!url) {
+        throw new Error("Resume URL not found in response");
+      }
+
+      // In your real API this will be a full URL to the PDF
+      setResumeUrl(url);
+    } catch (err: any) {
+      console.error("openResume error:", err);
+      setResumeError(err?.message || "Unable to load resume");
+    } finally {
+      setResumeLoading(false);
+    }
   };
 
   return (
@@ -2153,7 +2236,9 @@ export default function Schedules() {
                         : "border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
                     }`}
                   >
-                    {key === "all" ? "All" : key.charAt(0).toUpperCase() + key.slice(1)}
+                    {key === "all"
+                      ? "All"
+                      : key.charAt(0).toUpperCase() + key.slice(1)}
                   </button>
                 ))}
               </div>
@@ -2183,13 +2268,27 @@ export default function Schedules() {
             <table className="min-w-full divide-y divide-gray-300 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-900">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Job Title</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Candidate Name</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Level</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Date</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Time</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Result</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Job Title
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Candidate Name
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Level
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Time
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Result
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
 
@@ -2199,7 +2298,9 @@ export default function Schedules() {
                     <td colSpan={7} className="px-6 py-10 text-center">
                       <div className="flex flex-col items-center gap-2">
                         <div className="animate-spin rounded-full h-8 w-8 border-3 border-blue-500 border-t-transparent" />
-                        <div className="text-sm text-gray-600 dark:text-gray-300">Loading schedules...</div>
+                        <div className="text-sm text-gray-600 dark:text-gray-300">
+                          Loading schedules...
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -2207,69 +2308,104 @@ export default function Schedules() {
 
                 {!loading && pageData.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                    <td
+                      colSpan={7}
+                      className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
+                    >
                       No interviews found for the selected filters.
                     </td>
                   </tr>
                 )}
 
-                {!loading && pageData.map((s) => (
-                  <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-gray-900 transition">
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{s.jobTitle}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-300">{s.candidateName}</td>
-                    <td className="px-6 py-4 text-sm">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${levelBadgeClass(s.level)}`}>{s.level}</span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{formatDate(s.scheduledStart)}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{formatTimeRange(s.scheduledStart, s.scheduledEnd)}</td>
-
-                    {/* Result column (color by result) */}
-                    <td className="px-6 py-4 text-sm">
-                      {s.result ? (
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${resultBadgeClass(s.result)}`}>
-                          {String(s.result).toUpperCase()}
+                {!loading &&
+                  pageData.map((s) => (
+                    <tr
+                      key={s.id}
+                      className="hover:bg-gray-50 dark:hover:bg-gray-900 transition"
+                    >
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
+                        {s.jobTitle}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-300">
+                        {s.candidateName}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${levelBadgeClass(
+                            s.level
+                          )}`}
+                        >
+                          {s.level}
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">—</span>
-                      )}
-                    </td>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                        {formatDate(s.scheduledStart)}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                        {formatTimeRange(s.scheduledStart, s.scheduledEnd)}
+                      </td>
 
-                    {/* Actions: icons-only with tooltips and colors */}
-                    <td className="px-6 py-4 text-sm">
-                      <div className="flex items-center gap-2">
-                        {/* Feedback: purple-ish */}
-                        <button
-                          onClick={() => openFeedbackModal(s)}
-                          title={s.status === "completed" ? "Edit feedback" : "Add feedback"}
-                          aria-label={s.status === "completed" ? "Edit feedback" : "Add feedback"}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
-                        >
-                          <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-300" />
-                        </button>
+                      {/* Result column (color by result) */}
+                      <td className="px-6 py-4 text-sm">
+                        {s.result ? (
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${resultBadgeClass(
+                              s.result
+                            )}`}
+                          >
+                            {String(s.result).toUpperCase()}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                            —
+                          </span>
+                        )}
+                      </td>
 
-                        {/* Eye opens resume (now opens applicant resume endpoint) */}
-                        {/* <button
-                          onClick={() => openResume(s.__raw)}
-                          title="View CV"
-                          aria-label="View CV"
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition shadow-sm"
-                        >
-                          <Eye className="w-4 h-4 text-gray-700 dark:text-gray-200" />
-                        </button> */}
+                      {/* Actions: icons-only with tooltips and colors */}
+                      <td className="px-6 py-4 text-sm">
+                        <div className="flex items-center gap-2">
+                          {/* Feedback: purple-ish */}
+                          <button
+                            onClick={() => openFeedbackModal(s)}
+                            title={
+                              s.status === "completed"
+                                ? "Edit feedback"
+                                : "Add feedback"
+                            }
+                            aria-label={
+                              s.status === "completed"
+                                ? "Edit feedback"
+                                : "Add feedback"
+                            }
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
+                          >
+                            <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-300" />
+                          </button>
 
-                        {/* FileText opens associated job */}
-                        <button
-                          onClick={() => openJobView(s.__raw)}
-                          title="Associated job"
-                          aria-label="Associated job"
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
-                        >
-                          <FileText className="w-4 h-4 text-gray-700 dark:text-gray-200" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {/* Eye opens resume in popup (embedded PDF) */}
+                          <button
+                            onClick={() => openResume(s.__raw)}
+                            title="View CV"
+                            aria-label="View CV"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition shadow-sm"
+                          >
+                            <Eye className="w-4 h-4 text-gray-700 dark:text-gray-200" />
+                          </button>
+
+                          {/* FileText opens associated job */}
+                          <button
+                            onClick={() => openJobView(s.__raw)}
+                            title="Associated job"
+                            aria-label="Associated job"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
+                          >
+                            <FileText className="w-4 h-4 text-gray-700 dark:text-gray-200" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
@@ -2277,12 +2413,21 @@ export default function Schedules() {
           {totalPages > 0 && (
             <div className="bg-gray-50 dark:bg-gray-900 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between border-t border-gray-300 dark:border-gray-700">
               <div className="text-sm text-gray-700 dark:text-gray-300">
-                Showing {pageData.length === 0 ? "0" : `${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(currentPage * PAGE_SIZE, filteredSchedules.length)}`} of {filteredSchedules.length} entries
+                Showing{" "}
+                {pageData.length === 0
+                  ? "0"
+                  : `${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(
+                      currentPage * PAGE_SIZE,
+                      filteredSchedules.length
+                    )}`}{" "}
+                of {filteredSchedules.length} entries
               </div>
 
               <div className="mt-3 sm:mt-0 flex items-center gap-1">
                 <button
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.max(1, p - 1))
+                  }
                   disabled={currentPage === 1}
                   className="p-2 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   aria-label="Previous page"
@@ -2291,19 +2436,29 @@ export default function Schedules() {
                 </button>
 
                 <div className="flex items-center gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).slice(0, 20).map((page) => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1.5 rounded text-sm font-medium transition ${currentPage === page ? "bg-blue-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-700"}`}
-                    >
-                      {page}
-                    </button>
-                  ))}
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .slice(0, 20)
+                    .map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-1.5 rounded text-sm font-medium transition ${
+                          currentPage === page
+                            ? "bg-blue-600 text-white"
+                            : "hover:bg-gray-200 dark:hover:bg-gray-700"
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
                 </div>
 
                 <button
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() =>
+                    setCurrentPage((p) =>
+                      Math.min(totalPages, p + 1)
+                    )
+                  }
                   disabled={currentPage === totalPages}
                   className="p-2 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   aria-label="Next page"
@@ -2345,13 +2500,41 @@ export default function Schedules() {
                   Scores (1 – 5 scale)
                 </p>
                 <div className="space-y-3">
-                  <ScorePills label="Technical" value={technicalScore} onChange={setTechnicalScore} />
-                  <ScorePills label="Communication" value={communicationScore} onChange={setCommunicationScore} />
-                  <ScorePills label="Problem solving" value={problemSolvingScore} onChange={setProblemSolvingScore} />
-                  <ScorePills label="Domain knowledge" value={domainKnowledgeScore} onChange={setDomainKnowledgeScore} />
-                  <ScorePills label="Team fit" value={teamFitScore} onChange={setTeamFitScore} />
-                  <ScorePills label="Attitude" value={attitudeScore} onChange={setAttitudeScore} />
-                  <ScorePills label="Final rating" value={finalRating} onChange={setFinalRating} />
+                  <ScorePills
+                    label="Technical"
+                    value={technicalScore}
+                    onChange={setTechnicalScore}
+                  />
+                  <ScorePills
+                    label="Communication"
+                    value={communicationScore}
+                    onChange={setCommunicationScore}
+                  />
+                  <ScorePills
+                    label="Problem solving"
+                    value={problemSolvingScore}
+                    onChange={setProblemSolvingScore}
+                  />
+                  <ScorePills
+                    label="Domain knowledge"
+                    value={domainKnowledgeScore}
+                    onChange={setDomainKnowledgeScore}
+                  />
+                  <ScorePills
+                    label="Team fit"
+                    value={teamFitScore}
+                    onChange={setTeamFitScore}
+                  />
+                  <ScorePills
+                    label="Attitude"
+                    value={attitudeScore}
+                    onChange={setAttitudeScore}
+                  />
+                  <ScorePills
+                    label="Final rating"
+                    value={finalRating}
+                    onChange={setFinalRating}
+                  />
                 </div>
               </div>
 
@@ -2401,7 +2584,9 @@ export default function Schedules() {
                 </label>
                 <select
                   value={result}
-                  onChange={(e) => setResult(e.target.value as FeedbackResult)}
+                  onChange={(e) =>
+                    setResult(e.target.value as FeedbackResult)
+                  }
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm text-gray-900 dark:text-gray-100"
                 >
                   <option value="selected">SELECTED</option>
@@ -2447,9 +2632,16 @@ export default function Schedules() {
           <div className="relative w-full max-w-3xl bg-white dark:bg-[#1f2937] rounded-xl shadow-xl overflow-hidden border border-gray-300 dark:border-gray-700">
             <div className="flex items-center justify-between px-6 py-5 bg-white dark:bg-[#111827] border-b border-gray-200 dark:border-gray-700">
               <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
-                {jobLoading ? "Loading job..." : jobViewRaw?.title ? `Associated Job — ${jobViewRaw.title}` : "Associated Job"}
+                {jobLoading
+                  ? "Loading job..."
+                  : jobViewRaw?.title
+                  ? `Associated Job — ${jobViewRaw.title}`
+                  : "Associated Job"}
               </h3>
-              <button onClick={closeJobView} className="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+              <button
+                onClick={closeJobView}
+                className="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+              >
                 <X className="w-5 h-5 text-gray-700 dark:text-gray-200" />
               </button>
             </div>
@@ -2458,7 +2650,9 @@ export default function Schedules() {
               {jobLoading ? (
                 <div className="flex flex-col items-center gap-3 py-12">
                   <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent" />
-                  <div className="text-sm text-gray-600 dark:text-gray-300">Fetching associated job...</div>
+                  <div className="text-sm text-gray-600 dark:text-gray-300">
+                    Fetching associated job...
+                  </div>
                 </div>
               ) : jobError ? (
                 <div className="p-6 bg-red-50 dark:bg-red-900/20 rounded-md border border-red-100 dark:border-red-800 text-red-700 dark:text-red-300">
@@ -2472,70 +2666,228 @@ export default function Schedules() {
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Job Title</label>
-                      <input value={jobViewRaw.title ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Job Title
+                      </label>
+                      <input
+                        value={jobViewRaw.title ?? ""}
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Vacancies</label>
-                      <input value={jobViewRaw.openings ?? "-"} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Vacancies
+                      </label>
+                      <input
+                        value={jobViewRaw.openings ?? "-"}
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Department</label>
-                      <input value={jobViewRaw.department ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Department
+                      </label>
+                      <input
+                        value={jobViewRaw.department ?? ""}
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Location</label>
-                      <input value={jobViewRaw.location ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Location
+                      </label>
+                      <input
+                        value={jobViewRaw.location ?? ""}
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Employment type</label>
-                      <input value={jobViewRaw.employment_type ?? jobViewRaw.employmentType ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Employment type
+                      </label>
+                      <input
+                        value={
+                          jobViewRaw.employment_type ??
+                          jobViewRaw.employmentType ??
+                          ""
+                        }
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Experience required</label>
-                      <input value={jobViewRaw.experience_required ?? jobViewRaw.experienceRequired ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Experience required
+                      </label>
+                      <input
+                        value={
+                          jobViewRaw.experience_required ??
+                          jobViewRaw.experienceRequired ??
+                          ""
+                        }
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Key Skills</label>
-                      <input value={jobViewRaw.key_skills ?? jobViewRaw.keySkills ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Key Skills
+                      </label>
+                      <input
+                        value={
+                          jobViewRaw.key_skills ??
+                          jobViewRaw.keySkills ??
+                          ""
+                        }
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Additional Skills</label>
-                      <input value={jobViewRaw.additional_skills ?? jobViewRaw.additionalSkills ?? ""} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Additional Skills
+                      </label>
+                      <input
+                        value={
+                          jobViewRaw.additional_skills ??
+                          jobViewRaw.additionalSkills ??
+                          ""
+                        }
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Posted date</label>
-                      <input value={formatDate(jobViewRaw.posted_date ?? jobViewRaw.postedDate)} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Posted date
+                      </label>
+                      <input
+                        value={formatDate(
+                          jobViewRaw.posted_date ?? jobViewRaw.postedDate
+                        )}
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Closing date</label>
-                      <input value={formatDate(jobViewRaw.closing_date ?? jobViewRaw.closingDate)} readOnly disabled className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed" />
+                      <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                        Closing date
+                      </label>
+                      <input
+                        value={formatDate(
+                          jobViewRaw.closing_date ?? jobViewRaw.closingDate
+                        )}
+                        readOnly
+                        disabled
+                        className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 cursor-not-allowed"
+                      />
                     </div>
                   </div>
 
                   <div className="mt-6">
-                    <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Job Description</label>
+                    <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                      Job Description
+                    </label>
                     <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-md border border-gray-200 dark:border-gray-600 text-sm text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
-                      {jobViewRaw.jd ?? jobViewRaw.description ?? "No job description available."}
+                      {jobViewRaw.jd ??
+                        jobViewRaw.description ??
+                        "No job description available."}
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="py-6 text-sm text-gray-700 dark:text-gray-200">No job data to display.</div>
+                <div className="py-6 text-sm text-gray-700 dark:text-gray-200">
+                  No job data to display.
+                </div>
               )}
             </div>
 
             <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex justify-end">
-              <button onClick={closeJobView} className="px-4 py-2 rounded-md border bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600">Close</button>
+              <button
+                onClick={closeJobView}
+                className="px-4 py-2 rounded-md border bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Resume PDF Modal */}
+      {resumeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={closeResumeModal}
+          />
+          <div className="relative w-full max-w-5xl bg-white dark:bg-gray-900 rounded-xl shadow-xl overflow-hidden border border-gray-300 dark:border-gray-700 flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Candidate Resume
+              </h3>
+              <button
+                onClick={closeResumeModal}
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+              >
+                <X className="w-5 h-5 text-gray-700 dark:text-gray-200" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-[60vh] max-h-[80vh]">
+              {resumeLoading ? (
+                <div className="h-full flex flex-col items-center justify-center gap-3">
+                  <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent" />
+                  <div className="text-sm text-gray-600 dark:text-gray-300">
+                    Loading resume...
+                  </div>
+                </div>
+              ) : resumeError ? (
+                <div className="p-6 text-sm text-red-600 dark:text-red-400">
+                  {resumeError}
+                </div>
+              ) : resumeUrl ? (
+                <iframe
+                  src={resumeUrl}
+                  title="Candidate Resume"
+                  className="w-full h-full"
+                />
+              ) : (
+                <div className="p-6 text-sm text-gray-700 dark:text-gray-200">
+                  No resume to display.
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex justify-end bg-white dark:bg-gray-800">
+              <button
+                onClick={closeResumeModal}
+                className="px-4 py-2 rounded-md border bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

@@ -68,11 +68,11 @@ const router = createBrowserRouter([
             path: "/mgmtdashboard",
             element: <ManagementDashboard />,
           },
-
-          {
-            path: "jd-upload",
+            {
+            path: "/jd-upload",
             element: <JDUpload />,
           },
+
           {
             path: "applicants/:jobId",
              element: <Applicants />,

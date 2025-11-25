@@ -7,5 +7,6 @@ import router from './router/Router';
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <RouterProvider router={router} />
+    
   </React.StrictMode>
 );

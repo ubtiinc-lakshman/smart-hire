@@ -34,15 +34,15 @@ export default function HRDashboard() {
   }
 
   return (
-    <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div className="p-4 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       <div className="max-w-7xl mx-auto">
-        <div className="flex items-start justify-between gap-4 mb-6">
+        <div className="flex items-start justify-between gap-4 mb-2">
           <div>
-            <h1 className="text-2xl font-semibold">HR Dashboard</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Embedded Power BI report</p>
+            {/* <h1 className="text-2xl font-semibold">Power BI Report</h1> */}
+            <p className="text-md text-gray-600 dark:text-gray-400 mt-1">Power BI report</p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center">
             <button
               onClick={() => {
                 setError(null);
