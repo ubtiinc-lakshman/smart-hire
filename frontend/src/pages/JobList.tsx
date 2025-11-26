@@ -598,17 +598,14 @@ export default function JobList() {
                                 </button>
 
                                 {/* Plus → inline applicants under this row */}
-                                <button
-                                  onClick={() => toggleJobApplicants(job)}
-                                  className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                                  title={
-                                    isExpanded
-                                      ? "Hide Applicants"
-                                      : "Show Applicants here"
-                                  }
-                                >
-                                  <Plus className="w-4 h-4 text-green-600 dark:text-green-400" />
-                                </button>
+                             <button
+                            onClick={() => navigate(`/cv-upload/${job.job_id}`)}
+                             className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                             title="Add Applicants"
+                           >
+                               <Plus className="w-4 h-4 text-green-600 dark:text-green-400" />
+                            </button>
+
                               </div>
                             </td>
                           </tr>

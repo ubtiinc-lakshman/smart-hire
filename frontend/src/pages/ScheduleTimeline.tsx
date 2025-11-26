@@ -1339,9 +1339,7 @@ const ScheduleStageButton: React.FC<{
   const [designation, setDesignation] = useState<string>("");
   const [interviewers, setInterviewers] = useState<Interviewer[]>([]);
   const [selectedInterviewer, setSelectedInterviewer] = useState("");
-  const [candidateEmail, setCandidateEmail] = useState<string>(
-    applicantEmail || ""
-  );
+  const [candidateEmail, setCandidateEmail] = useState(applicantEmail || "");
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState("");

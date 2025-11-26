@@ -8,11 +8,6 @@ type Applicant = Record<string, any>;
 
 const ALL_APPLICANTS_URL =
   "http://localhost:8000/api/v1/applicants/applicants/"; // endpoint that returns all applicants
-<<<<<<< HEAD
- 
-=======
-
->>>>>>> origin/main
 /* ------------------------------- Helpers ----------------------------------- */
 
 const formatDate = (iso?: string) => {
@@ -798,6 +793,7 @@ export default function Applicants() {
                                   name,
                                   jobId: jobId ? Number(jobId) : undefined,
                                   currentStage,
+                                  email:a.email
                                 });
                                 setShowTimeline(true);
                               }}
