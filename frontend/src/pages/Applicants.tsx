@@ -13,7 +13,7 @@ import ScheduleTimeline from "./ScheduleTimeline";
 type Applicant = Record<string, any>;
  
 const ALL_APPLICANTS_URL =
-  "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/"; // endpoint that returns all applicants
+  "http://localhost:8000/api/v1/applicants/applicants/"; // endpoint that returns all applicants
  
 /* ------------------------------- Helpers ----------------------------------- */
  
@@ -684,6 +684,7 @@ export default function Applicants() {
                                 id: a.application_id,
                                 name,
                                 jobId: jobId ? Number(jobId) : undefined,
+                                email: a.email ?? "", 
                                 currentStage,
                               });
                               setShowTimeline(true);
@@ -783,6 +784,7 @@ export default function Applicants() {
         <ScheduleTimeline
           applicantId={selectedApplicant.id}
           applicantName={selectedApplicant.name}
+          applicantEmail={selectedApplicant.email}   // <--- ADD THIS
           jobId={selectedApplicant.jobId}
           currentStage={selectedApplicant.currentStage}
           open={showTimeline}

@@ -331,7 +331,7 @@ const JDUpload: React.FC = () => {
           </div>
         )}
       </div>
-    <footer className='flex justify-center'>© {new Date().getFullYear()} UB Technology Innovations, Inc.</footer>           
+    {/* <footer className='flex justify-center'>© {new Date().getFullYear()} UB Technology Innovations, Inc.</footer>            */}
     </div>
     
   );

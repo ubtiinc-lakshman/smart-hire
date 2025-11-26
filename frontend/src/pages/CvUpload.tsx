@@ -206,7 +206,7 @@ const CvUpload: React.FC = () => {
      Note: this component sends per-file POSTs. If you want batch single request
      for all files, change the loop and sending logic.
   */
-  const API_BASE = import.meta.env.VITE_API_BASE || "https://smarthire-api.azurewebsites.net";
+  const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:8000";
   const API_URL = `${API_BASE}/api/v1/applicants/applicants/bulk-applicants`;
 
   const handleUpload = async () => {

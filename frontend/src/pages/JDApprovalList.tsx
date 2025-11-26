@@ -50,7 +50,7 @@
 // //   modifiedBy?: string;
 // // };
 
-// // const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
+// // const BASE = "http://localhost:8000/api/v1/hr/jobs";
 // // const PAGE_SIZE = 7;
 
 // // function getStatusBadgeStyle(status: string | undefined) {
@@ -583,7 +583,7 @@
 //   modifiedBy?: string;
 // };
 
-// const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
+// const BASE = "http://localhost:8000/api/v1/hr/jobs";
 // const PAGE_SIZE = 7;
 
 // function getStatusBadgeStyle(status: string | undefined) {
@@ -1116,7 +1116,7 @@
 //   modifiedBy?: string;
 // };
 
-// const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
+// const BASE = "http://localhost:8000/api/v1/hr/jobs";
 // const PAGE_SIZE = 7;
 
 // function getStatusBadgeStyle(status: string | undefined) {
@@ -1846,7 +1846,7 @@ type Row = {
   modifiedBy?: string;
 };
 
-const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
+const BASE = "http://localhost:8000/api/v1/hr/jobs";
 const PAGE_SIZE = 7;
 
 function getStatusBadgeStyle(status: string | undefined) {
@@ -2131,7 +2131,7 @@ export default function JDApprovalList() {
         .dark *::-webkit-scrollbar-thumb { background-color: #4b5563; }
       `}</style>
 
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8">
+      <div className="bg-gray-50 dark:bg-gray-900 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* FILTER BAR: one straight row, aligned + smaller buttons */}
           <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-4 mb-6">
