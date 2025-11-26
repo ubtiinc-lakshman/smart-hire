@@ -7,6 +7,7 @@ import tempfile
 from datetime import datetime
 from typing import Optional, Dict, Any, List, Set
 from pathlib import Path
+from urllib.parse import quote
 
 import PyPDF2
 from sqlalchemy.orm import Session
@@ -15,19 +16,118 @@ from fastapi import UploadFile, HTTPException
 
 # Import evaluator (lazy heavy model is in aishortlist.py)
 from app.services import aishortlist as aishortlist_module
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
-UPLOAD_DIR = "uploads/resumes"
+UPLOAD_DIR = "uploads/resumes"  # legacy local dir (kept for compatibility)
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 _SIMPLE_STOPWORDS = {
-    "a","an","the","and","or","in","on","at","of","for","to","with","by","is","are","was","were","be","as",
-    "that","this","these","those","from","it","its","but","not","have","has","had","will","would","can","could",
-    "i","you","he","she","they","we","us","our","your"
+    "a", "an", "the", "and", "or", "in", "on", "at", "of", "for", "to", "with", "by",
+    "is", "are", "was", "were", "be", "as", "that", "this", "these", "those", "from",
+    "it", "its", "but", "not", "have", "has", "had", "will", "would", "can", "could",
+    "i", "you", "he", "she", "they", "we", "us", "our", "your"
 }
+
+# -------------------------
+# Azure Blob helpers
+# -------------------------
+try:
+    from azure.storage.blob import BlobServiceClient, ContentSettings
+except ImportError:
+    BlobServiceClient = None
+    ContentSettings = None
+
+
+def _get_blob_service_client() -> "BlobServiceClient":
+    if BlobServiceClient is None:
+        raise RuntimeError(
+            "azure-storage-blob package is not installed. "
+            "Install it with: pip install azure-storage-blob"
+        )
+
+    if getattr(settings, "AZURE_BLOB_CONNECTION_STRING", None):
+        return BlobServiceClient.from_connection_string(settings.AZURE_BLOB_CONNECTION_STRING)
+
+    if getattr(settings, "AZURE_BLOB_ACCOUNT_NAME", None) and getattr(settings, "AZURE_BLOB_ACCOUNT_KEY", None):
+        account_url = f"https://{settings.AZURE_BLOB_ACCOUNT_NAME}.blob.core.windows.net"
+        return BlobServiceClient(account_url=account_url, credential=settings.AZURE_BLOB_ACCOUNT_KEY)
+
+    raise RuntimeError(
+        "Azure Blob Storage is not configured. "
+        "Set AZURE_BLOB_CONNECTION_STRING or "
+        "AZURE_BLOB_ACCOUNT_NAME + AZURE_BLOB_ACCOUNT_KEY in .env"
+    )
+
+
+def _get_resumes_container_client():
+    blob_service = _get_blob_service_client()
+    container_name = getattr(settings, "AZURE_BLOB_CONTAINER_NAME", None) or "resumes"
+    container_client = blob_service.get_container_client(container_name)
+    try:
+        container_client.create_container()
+    except Exception:
+        # Already exists or no permission to create; that's okay
+        pass
+    return container_client
+
+
+def _build_blob_url(blob_name: str) -> str:
+    """
+    Build the public/accessible URL for a blob.
+
+    IMPORTANT: we must NOT encode '/' as '%2F', otherwise Azure will look
+    for a blob literally named '2025-11%2F105_xxx.pdf' instead of
+    '2025-11/105_xxx.pdf'. So we keep '/' safe when quoting.
+    """
+    container = getattr(settings, "AZURE_BLOB_CONTAINER_NAME", None) or "resumes"
+
+    if getattr(settings, "AZURE_BLOB_BASE_URL", None):
+        base = settings.AZURE_BLOB_BASE_URL.rstrip("/")
+    else:
+        if not getattr(settings, "AZURE_BLOB_ACCOUNT_NAME", None):
+            raise RuntimeError(
+                "AZURE_BLOB_BASE_URL or AZURE_BLOB_ACCOUNT_NAME must be set to build blob URLs."
+            )
+        base = f"https://{settings.AZURE_BLOB_ACCOUNT_NAME}.blob.core.windows.net"
+
+    # Preserve "/" so paths like "2025-11/105_xxx.pdf" work correctly
+    safe_blob_name = quote(blob_name, safe="/")
+    return f"{base}/{container}/{safe_blob_name}"
+
+
+def _upload_resume_fileobj_to_blob(file_obj, original_filename: str, applicant_id: int) -> str:
+    """
+    Uploads the given file-like object to Azure Blob and returns the Blob URL.
+    """
+    year_month = datetime.now().strftime("%Y-%m")
+    safe_name = _sanitize_filename(original_filename)
+    blob_name = f"{year_month}/{applicant_id}_{safe_name}"
+
+    container_client = _get_resumes_container_client()
+
+    # Make sure we start from beginning
+    try:
+        file_obj.seek(0)
+    except Exception:
+        pass
+
+    content_settings = ContentSettings(content_type="application/pdf") if ContentSettings else None
+
+    container_client.upload_blob(
+        name=blob_name,
+        data=file_obj,
+        overwrite=True,
+        content_settings=content_settings,
+    )
+
+    url = _build_blob_url(blob_name)
+    logger.info("Uploaded resume to Azure Blob: %s", url)
+    return url
+
 
 # -------------------------
 # Matching helpers (shared)
@@ -42,6 +142,7 @@ def _normalize_text(text: str) -> str:
     s = re.sub(r'\s+', ' ', s).strip()
     return s
 
+
 def _normalize_and_split_keywords(keywords: Set[str]) -> Set[str]:
     """
     Accepts a set (or iterable) of keywords/CSV strings and returns a normalized set
@@ -54,7 +155,6 @@ def _normalize_and_split_keywords(keywords: Set[str]) -> Set[str]:
         if item is None:
             continue
         raw = str(item)
-        # if DB stores comma-separated string in one field, split it
         parts = re.split(r'[,;/\|\n]+', raw)
         for p in parts:
             p2 = p.strip().lower()
@@ -62,6 +162,7 @@ def _normalize_and_split_keywords(keywords: Set[str]) -> Set[str]:
             if p2:
                 out.add(p2)
     return out
+
 
 def _keyword_presence(keyword: str, resume_tokens: Set[str], resume_text_norm: str) -> bool:
     """
@@ -75,6 +176,7 @@ def _keyword_presence(keyword: str, resume_tokens: Set[str], resume_text_norm: s
         return keyword in resume_text_norm
     return keyword in resume_tokens
 
+
 # -------------------------
 # File helpers
 # -------------------------
@@ -83,58 +185,37 @@ def _sanitize_filename(name: str) -> str:
     name = re.sub(r"[^\w\-.() ]+", "_", name)
     return name.strip() or "resume"
 
+
 def save_resume(upload_file: UploadFile, applicant_id: int) -> str:
+    """
+    Save resume directly to Azure Blob Storage and return the Blob URL.
+    Signature kept same as before.
+    """
     if not getattr(upload_file, "filename", None):
         raise ValueError("Missing filename in upload")
-    year_month = datetime.now().strftime("%Y-%m")
-    directory = os.path.join(UPLOAD_DIR, year_month)
-    os.makedirs(directory, exist_ok=True)
-    original = _sanitize_filename(upload_file.filename)
-    filename = f"{applicant_id}_{original}"
-    file_path = os.path.join(directory, filename)
-    if os.path.exists(file_path):
-        base, ext = os.path.splitext(filename)
-        filename = f"{base}_{int(datetime.now().timestamp())}{ext}"
-        file_path = os.path.join(directory, filename)
+
     try:
-        upload_file.file.seek(0)
-    except Exception:
-        pass
-    with open(file_path, "wb") as dest:
-        shutil.copyfileobj(upload_file.file, dest)
-    if os.path.getsize(file_path) == 0:
-        try:
-            os.remove(file_path)
-        except Exception:
-            pass
-        raise RuntimeError("Saved resume is empty")
-    posix_path = Path(file_path).as_posix()
-    logger.info("Saved resume to %s", posix_path)
-    return posix_path
+        return _upload_resume_fileobj_to_blob(upload_file.file, upload_file.filename, applicant_id)
+    except Exception as e:
+        logger.exception("Failed to upload resume to Blob: %s", e)
+        raise RuntimeError(f"Failed to upload resume to storage: {e}")
+
 
 def save_resume_from_path(tmp_file_path: str, applicant_id: int) -> str:
+    """
+    Read a temp file from local disk, upload to Azure Blob, and return the Blob URL.
+    """
     if not tmp_file_path or not os.path.exists(tmp_file_path):
         raise ValueError("Temporary file missing")
-    year_month = datetime.now().strftime("%Y-%m")
-    directory = os.path.join(UPLOAD_DIR, year_month)
-    os.makedirs(directory, exist_ok=True)
+
     original = _sanitize_filename(os.path.basename(tmp_file_path))
-    filename = f"{applicant_id}_{original}"
-    dest_path = os.path.join(directory, filename)
-    if os.path.exists(dest_path):
-        base, ext = os.path.splitext(filename)
-        filename = f"{base}_{int(datetime.now().timestamp())}{ext}"
-        dest_path = os.path.join(directory, filename)
-    shutil.copyfile(tmp_file_path, dest_path)
-    if os.path.getsize(dest_path) == 0:
-        try:
-            os.remove(dest_path)
-        except Exception:
-            pass
-        raise RuntimeError("Copied resume is empty")
-    posix_path = Path(dest_path).as_posix()
-    logger.info("Copied tmp resume %s -> %s", tmp_file_path, posix_path)
-    return posix_path
+    try:
+        with open(tmp_file_path, "rb") as f:
+            return _upload_resume_fileobj_to_blob(f, original, applicant_id)
+    except Exception as e:
+        logger.exception("Failed to upload temp resume to Blob: %s", e)
+        raise RuntimeError(f"Failed to upload resume to storage: {e}")
+
 
 # -------------------------
 # PDF extraction & parsing
@@ -143,7 +224,7 @@ def extract_text_from_pdf(file_path: str) -> str:
     try:
         with open(file_path, "rb") as f:
             reader = PyPDF2.PdfReader(f)
-            texts = []
+            texts: List[str] = []
             for page in reader.pages:
                 try:
                     texts.append(page.extract_text() or "")
@@ -154,9 +235,10 @@ def extract_text_from_pdf(file_path: str) -> str:
         logger.exception("Failed to read PDF %s: %s", file_path, e)
         return ""
 
+
 def parse_resume_pdf(text: str) -> Dict[str, Any]:
     text = (text or "").replace("\0", " ").strip()
-    data = {
+    data: Dict[str, Any] = {
         "first_name": "", "last_name": "", "email": "", "phone": "", "linkedin_url": "",
         "experience_years": 0.0, "education": "", "current_company": "", "current_role": "",
         "skills": ""
@@ -187,7 +269,11 @@ def parse_resume_pdf(text: str) -> Dict[str, Any]:
         data["linkedin_url"] = "https://" + linkedin_match.group(0)
     # experience years (simple heuristic)
     total_years = 0.0
-    exp_section = re.search(r"(Experience|Work History|Professional Experience)[\s\S]*?(?=(\n[A-Z]|$))", text, re.I)
+    exp_section = re.search(
+        r"(Experience|Work History|Professional Experience)[\s\S]*?(?=(\n[A-Z]|$))",
+        text,
+        re.I,
+    )
     if exp_section:
         exp_text = exp_section.group(0)
         date_pairs = re.findall(r"(\d{4})\s*[-–]\s*(\d{4}|Present|Current)", exp_text, re.I)
@@ -208,10 +294,13 @@ def parse_resume_pdf(text: str) -> Dict[str, Any]:
     # education
     edu_section = re.search(r"(Education|Academic|Qualification)[\s\S]*?(?=(\n[A-Z]|$))", text, re.I)
     if edu_section:
-        degree_match = re.search(r"(B\.Tech|M\.Tech|BSc|MSc|BE|ME|Bachelor|Master|PhD)", edu_section.group(0), re.I)
+        degree_match = re.search(
+            r"(B\.Tech|M\.Tech|BSc|MSc|BE|ME|Bachelor|Master|PhD)", edu_section.group(0), re.I
+        )
         if degree_match:
             data["education"] = degree_match.group(0)
     return data
+
 
 # -------------------------
 # Utilities & scoring
@@ -227,25 +316,45 @@ def _to_int_or_none(val) -> Optional[int]:
         except Exception:
             return None
 
+
+def _normalize_fk_id(val) -> Optional[int]:
+    """
+    Convert input to int or None.
+    Treat 0 or negative values as None (no foreign key).
+    This avoids FK violations when frontend sends 0 for 'no HR/manager assigned'.
+    """
+    iv = _to_int_or_none(val)
+    if iv is None:
+        return None
+    if iv <= 0:
+        return None
+    return iv
+
+
 def _preprocess_for_scoring(text: str) -> List[str]:
     text = (text or "").lower()
     text = re.sub(r'[^a-z0-9\s]', ' ', text)
     tokens = [t for t in text.split() if t and t not in _SIMPLE_STOPWORDS and len(t) > 1]
     return tokens
 
-def compute_resume_scores(resume_file_path: str, jd_text: str,
-                          high_priority_keywords: Set[str], normal_keywords: Set[str]) -> Dict[str, float]:
+
+def compute_resume_scores(
+    resume_file_path: str,
+    jd_text: str,
+    high_priority_keywords: Set[str],
+    normal_keywords: Set[str],
+) -> Dict[str, float]:
     """
-    Robust keyword matching:
-      - Normalize JD/resume text.
-      - Split and normalize keywords (comma separated from DB).
-      - For multi-word keywords do substring match on normalized resume text.
-      - For single-word keywords match against resume tokens.
+    Robust keyword matching / simple scoring.
     """
     try:
         resume_text = extract_text_from_pdf(resume_file_path)
         if not resume_text:
-            return {"jd_matching_score": 0.0, "skills_matching_score": 0.0, "resume_overall_score": 0.0}
+            return {
+                "jd_matching_score": 0.0,
+                "skills_matching_score": 0.0,
+                "resume_overall_score": 0.0,
+            }
 
         resume_text_norm = _normalize_text(resume_text)
         resume_tokens = set(t for t in resume_text_norm.split() if len(t) > 1)
@@ -265,8 +374,13 @@ def compute_resume_scores(resume_file_path: str, jd_text: str,
         hp_found = [kw for kw in sorted(hp_set) if _keyword_presence(kw, resume_tokens, resume_text_norm)]
         nk_found = [kw for kw in sorted(nk_set) if _keyword_presence(kw, resume_tokens, resume_text_norm)]
 
-        logger.info("Keyword matching: hp_total=%d hp_found=%d nk_total=%d nk_found=%d",
-                    len(hp_set), len(hp_found), len(nk_set), len(nk_found))
+        logger.info(
+            "Keyword matching: hp_total=%d hp_found=%d nk_total=%d nk_found=%d",
+            len(hp_set),
+            len(hp_found),
+            len(nk_set),
+            len(nk_found),
+        )
         logger.debug("hp_found_list=%s nk_found_list=%s", hp_found, nk_found)
 
         high_weight = (len(hp_found) / len(hp_set)) if hp_set else 0.0
@@ -275,10 +389,19 @@ def compute_resume_scores(resume_file_path: str, jd_text: str,
         skills_score = round(0.7 * high_weight + 0.3 * normal_weight, 4)
         overall = round(0.6 * jd_score + 0.4 * skills_score, 4)
 
-        return {"jd_matching_score": jd_score, "skills_matching_score": skills_score, "resume_overall_score": overall}
+        return {
+            "jd_matching_score": jd_score,
+            "skills_matching_score": skills_score,
+            "resume_overall_score": overall,
+        }
     except Exception as e:
         logger.exception("compute_resume_scores failed: %s", e)
-        return {"jd_matching_score": 0.0, "skills_matching_score": 0.0, "resume_overall_score": 0.0}
+        return {
+            "jd_matching_score": 0.0,
+            "skills_matching_score": 0.0,
+            "resume_overall_score": 0.0,
+        }
+
 
 # -------------------------
 # DB helpers (reads)
@@ -292,6 +415,7 @@ def get_jd(job_id: int, db: Session) -> str:
         logger.exception("get_jd failed for job_id %s: %s", job_id, e)
         return ""
 
+
 def get_high_priority_keywords(job_id: int, db: Session) -> Set[str]:
     try:
         query = text("SELECT key_skills FROM jobs WHERE job_id = :job_id")
@@ -299,6 +423,7 @@ def get_high_priority_keywords(job_id: int, db: Session) -> Set[str]:
         return {r[0] for r in rows if r and r[0]}
     except Exception:
         return set()
+
 
 def get_normal_keywords(job_id: int, db: Session) -> Set[str]:
     try:
@@ -308,7 +433,11 @@ def get_normal_keywords(job_id: int, db: Session) -> Set[str]:
     except Exception:
         return set()
 
+
 def get_resume_posix_path_by_applicant_id(db: Session, applicant_id: int) -> Optional[str]:
+    """
+    Now returns whatever is stored in applicants.resume_url — which will be the Blob URL.
+    """
     try:
         q = text("SELECT resume_url FROM applicants WHERE applicant_id = :aid")
         r = db.execute(q, {"aid": applicant_id}).fetchone()
@@ -321,6 +450,7 @@ def get_resume_posix_path_by_applicant_id(db: Session, applicant_id: int) -> Opt
     except Exception as e:
         logger.exception("get_resume_posix_path_by_applicant_id error: %s", e)
         return None
+
 
 # -------------------------
 # Main processing: create_applicant_from_pdf
@@ -342,15 +472,26 @@ def create_applicant_from_pdf(
     override_experience_years: Optional[float] = None,
     skills: Optional[str] = None,   # accepts 'skills' passed from router
 ) -> Dict[str, Any]:
-    tmp_path = None
-    final_path = None
+    tmp_path: Optional[str] = None
+    final_path: Optional[str] = None
 
     try:
+        # Validate job_id exists to avoid FK failure
+        job_exists = db.execute(
+            text("SELECT 1 FROM jobs WHERE job_id = :job_id"),
+            {"job_id": job_id},
+        ).fetchone()
+        if not job_exists:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid job_id={job_id}: no matching row in jobs table",
+            )
+
         filename = getattr(pdf_file, "filename", "") or ""
         if not filename.lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail="Only PDF resumes are supported by this endpoint")
 
-        # copy upload to tmp file
+        # copy upload to tmp file (used for parsing, scoring, and evaluator)
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
             try:
                 pdf_file.file.seek(0)
@@ -370,17 +511,22 @@ def create_applicant_from_pdf(
         first_name_to_use = (override_first_name or "").strip() or parsed.get("first_name") or ""
         last_name_to_use = (override_last_name or "").strip() or parsed.get("last_name") or ""
         skills_to_use = (skills or "").strip() or parsed.get("skills") or ""
-        experience_years_to_use = override_experience_years if override_experience_years is not None else parsed.get("experience_years", 0.0)
+        experience_years_to_use = (
+            override_experience_years
+            if override_experience_years is not None
+            else parsed.get("experience_years", 0.0)
+        )
 
         if not email_to_use:
             raise HTTPException(status_code=400, detail="Email not found in form or resume")
         if not first_name_to_use:
             raise HTTPException(status_code=400, detail="Name not found in form or resume")
 
-        assigned_hr_val = _to_int_or_none(assigned_hr)
-        assigned_manager_val = _to_int_or_none(assigned_manager)
+        # Normalize FK IDs: 0 or negative -> None (avoids FK constraint failures)
+        assigned_hr_val = _normalize_fk_id(assigned_hr)
+        assigned_manager_val = _normalize_fk_id(assigned_manager)
 
-        # compute scores BEFORE DB insert
+        # compute scores BEFORE DB insert (using temp local file)
         jd_text = get_jd(job_id, db) or ""
         high_priority = get_high_priority_keywords(job_id, db) or set()
         normal_keys = get_normal_keywords(job_id, db) or set()
@@ -405,14 +551,16 @@ def create_applicant_from_pdf(
             "notice_period_days": int(notice_period_days) if notice_period_days is not None else 0,
             "skills": skills_to_use,
             "location": None,
-            "resume_url": None,
-            "updated_at": now
+            "resume_url": None,  # set after Blob upload
+            "updated_at": now,
         }
 
         # Determine whether we should start/own the transaction
         if not db.in_transaction():
             with db.begin():
-                insert_sql = text("""INSERT INTO applicants (
+                insert_sql = text(
+                    """
+                    INSERT INTO applicants (
                         first_name, last_name, email, phone, linkedin_url,
                         experience_years, education, current_company, current_role,
                         expected_ctc, notice_period_days, skills, location,
@@ -422,16 +570,21 @@ def create_applicant_from_pdf(
                         :experience_years, :education, :current_company, :current_role,
                         :expected_ctc, :notice_period_days, :skills, :location,
                         :resume_url, :updated_at
-                    )""")
+                    )
+                    """
+                )
                 logger.debug("Inserting applicant %s", applicant_payload.get("email"))
                 result = db.execute(insert_sql, applicant_payload)
                 applicant_id = result.scalar()
                 if not applicant_id:
                     raise HTTPException(status_code=500, detail="Failed to insert applicant - no ID returned")
 
+                # Upload resume to Azure Blob
                 final_path = save_resume_from_path(tmp_path, applicant_id=applicant_id)
-                db.execute(text("UPDATE applicants SET resume_url = :url WHERE applicant_id = :id"),
-                           {"url": final_path, "id": applicant_id})
+                db.execute(
+                    text("UPDATE applicants SET resume_url = :url WHERE applicant_id = :id"),
+                    {"url": final_path, "id": applicant_id},
+                )
 
                 application_params = {
                     "applicant_id": applicant_id,
@@ -445,40 +598,52 @@ def create_applicant_from_pdf(
                     "assigned_hr": assigned_hr_val,
                     "assigned_manager": assigned_manager_val,
                     "comments": comments,
-                    "updated_at": now
+                    "updated_at": now,
                 }
-                db.execute(text("""INSERT INTO applications (
-                        applicant_id, job_id, applied_date, source,
-                        skills_matching_score, jd_matching_score, resume_overall_score,
-                        application_status, assigned_hr, assigned_manager, comments, updated_at
-                    ) VALUES (
-                        :applicant_id, :job_id, :applied_date, :source,
-                        :skills_matching_score, :jd_matching_score, :resume_overall_score,
-                        :application_status, :assigned_hr, :assigned_manager, :comments, :updated_at
-                    )"""), application_params)
+                db.execute(
+                    text(
+                        """
+                        INSERT INTO applications (
+                            applicant_id, job_id, applied_date, source,
+                            skills_matching_score, jd_matching_score, resume_overall_score,
+                            application_status, assigned_hr, assigned_manager, comments, updated_at
+                        ) VALUES (
+                            :applicant_id, :job_id, :applied_date, :source,
+                            :skills_matching_score, :jd_matching_score, :resume_overall_score,
+                            :application_status, :assigned_hr, :assigned_manager, :comments, :updated_at
+                        )
+                        """
+                    ),
+                    application_params,
+                )
                 logger.info("Inserted application for applicant_id=%s, job_id=%s", applicant_id, job_id)
         else:
             # There is an active transaction on the session already.
-            # Insert directly and commit immediately to avoid leaving changes uncommitted.
-            insert_sql = text("""INSERT INTO applicants (
-                        first_name, last_name, email, phone, linkedin_url,
-                        experience_years, education, current_company, current_role,
-                        expected_ctc, notice_period_days, skills, location,
-                        resume_url, updated_at
-                    ) OUTPUT INSERTED.applicant_id VALUES (
-                        :first_name, :last_name, :email, :phone, :linkedin_url,
-                        :experience_years, :education, :current_company, :current_role,
-                        :expected_ctc, :notice_period_days, :skills, :location,
-                        :resume_url, :updated_at
-                    )""")
+            insert_sql = text(
+                """
+                INSERT INTO applicants (
+                    first_name, last_name, email, phone, linkedin_url,
+                    experience_years, education, current_company, current_role,
+                    expected_ctc, notice_period_days, skills, location,
+                    resume_url, updated_at
+                ) OUTPUT INSERTED.applicant_id VALUES (
+                    :first_name, :last_name, :email, :phone, :linkedin_url,
+                    :experience_years, :education, :current_company, :current_role,
+                    :expected_ctc, :notice_period_days, :skills, :location,
+                    :resume_url, :updated_at
+                )
+                """
+            )
             result = db.execute(insert_sql, applicant_payload)
             applicant_id = result.scalar()
             if not applicant_id:
                 raise HTTPException(status_code=500, detail="Failed to insert applicant - no ID returned")
 
             final_path = save_resume_from_path(tmp_path, applicant_id=applicant_id)
-            db.execute(text("UPDATE applicants SET resume_url = :url WHERE applicant_id = :id"),
-                       {"url": final_path, "id": applicant_id})
+            db.execute(
+                text("UPDATE applicants SET resume_url = :url WHERE applicant_id = :id"),
+                {"url": final_path, "id": applicant_id},
+            )
 
             application_params = {
                 "applicant_id": applicant_id,
@@ -492,9 +657,12 @@ def create_applicant_from_pdf(
                 "assigned_hr": assigned_hr_val,
                 "assigned_manager": assigned_manager_val,
                 "comments": comments,
-                "updated_at": now
+                "updated_at": now,
             }
-            db.execute(text("""INSERT INTO applications (
+            db.execute(
+                text(
+                    """
+                    INSERT INTO applications (
                         applicant_id, job_id, applied_date, source,
                         skills_matching_score, jd_matching_score, resume_overall_score,
                         application_status, assigned_hr, assigned_manager, comments, updated_at
@@ -502,10 +670,17 @@ def create_applicant_from_pdf(
                         :applicant_id, :job_id, :applied_date, :source,
                         :skills_matching_score, :jd_matching_score, :resume_overall_score,
                         :application_status, :assigned_hr, :assigned_manager, :comments, :updated_at
-                    )"""), application_params)
-            logger.info("Inserted application within existing txn for applicant_id=%s, job_id=%s", applicant_id, job_id)
+                    )
+                    """
+                ),
+                application_params,
+            )
+            logger.info(
+                "Inserted application within existing txn for applicant_id=%s, job_id=%s",
+                applicant_id,
+                job_id,
+            )
 
-            # commit immediately to avoid outer rollback unexpectedly undoing it
             try:
                 db.commit()
                 logger.debug("Committed session after inserts (existing txn case).")
@@ -513,10 +688,11 @@ def create_applicant_from_pdf(
                 logger.exception("db.commit() failed after inserts: %s", e)
                 raise HTTPException(status_code=500, detail=f"DB commit failed: {e}")
 
-        # After commit, call heavy evaluator (it does NOT mutate DB by default)
+        # After commit, call heavy evaluator.
+        # IMPORTANT: we use tmp_path (local file), not Blob URL.
         try:
             eval_result = aishortlist_module.evaluate_resume_match(
-                resume_pdf_path=final_path,
+                resume_pdf_path=tmp_path,
                 jd_text=jd_text,
                 high_priority_keywords=high_priority,
                 normal_keywords=normal_keys,
@@ -527,7 +703,7 @@ def create_applicant_from_pdf(
                 assigned_hr=assigned_hr_val,
                 assigned_manager=assigned_manager_val,
                 comments=comments,
-                db=None  # evaluator returns results; DB writes are done above
+                db=None,  # evaluator returns results; DB writes are done above
             )
         except Exception as e:
             logger.exception("Post-insert evaluator failed: %s", e)
@@ -539,10 +715,10 @@ def create_applicant_from_pdf(
             "computed_scores": {
                 "skills_matching_score": skills_matching_score,
                 "jd_matching_score": jd_matching_score,
-                "resume_overall_score": resume_overall_score
+                "resume_overall_score": resume_overall_score,
             },
             "evaluation_result": eval_result,
-            "parsed": parsed
+            "parsed": parsed,
         }
 
     except HTTPException:

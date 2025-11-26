@@ -14,8 +14,8 @@ class Settings(BaseSettings):
 
     BACKEND_CORS_ORIGINS: str = ""
 
-    # Base directory where resume PDF files are stored (relative or absolute).
-    # Example: "/srv/app/resumes" or "./resumes"
+    # Base directory where resume PDF files are stored (legacy/local).
+    # You can ignore this once Blob is fully in use, but keep it for compatibility.
     RESUME_BASE_DIR: str = "./uploads/resumes"
 
     # === Microsoft Graph ===
@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     CLIENT_SECRET: Optional[str] = None
     MS_GRAPH_USER_ID: Optional[str] = None
     GRAPH_SCOPES: str = ".default"
+
+    # === Azure Blob Storage for resumes ===
+    # Either use CONNECTION STRING, or ACCOUNT_NAME + ACCOUNT_KEY + BASE_URL.
+    AZURE_BLOB_CONNECTION_STRING: Optional[str] = None
+    AZURE_BLOB_CONTAINER_NAME: str = "resumes"
+    AZURE_BLOB_ACCOUNT_NAME: Optional[str] = None
+    AZURE_BLOB_ACCOUNT_KEY: Optional[str] = None
+    # Example: "https://ubtihiringportal.blob.core.windows.net"
+    AZURE_BLOB_BASE_URL: Optional[str] = None
 
     class Config:
         env_file = ".env"

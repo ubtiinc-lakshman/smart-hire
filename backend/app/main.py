@@ -8,6 +8,8 @@ from app.config import settings
 from app.api.v1.users.router import router as users_router
 from app.api.v1.hr.job import router as hr_job_router
 from app.api.v1.applicants.router import router as applicants_router
+from app.api.v1.support.router import router as support_router
+
 
 # meetings router (new)
 from app.api.v1.meetings.router import router as meetings_router
@@ -51,6 +53,7 @@ def create_app() -> FastAPI:
     app.include_router(users_router, prefix="/api/v1/users", tags=["Users"])
     app.include_router(hr_job_router, prefix="/api/v1/hr/jobs", tags=["HR Jobs"])
     app.include_router(applicants_router, prefix="/api/v1/applicants", tags=["Applicants"])
+    app.include_router(support_router, prefix="/api/v1", tags=["Support"])
     app.include_router(meetings_router, prefix="/api/v1/meetings", tags=["Meetings"])
 
     # ==========================================
