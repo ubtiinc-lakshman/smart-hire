@@ -206,13 +206,37 @@ def get_normal_keywords(job_id: int, db: Session) -> set:
     return {row[0] for row in result}
 
 
+
+
+
+
+
+
+
+
+
 def get_all_applicants(db: Session) -> List[dict]:
     """
     Fetch ALL applications + applicant data (even if applicant missing)
     Uses LEFT JOIN to show application even if applicant deleted
+    Includes latest interview_performance.result (if any) per application.
     """
     try:
         query = text("""
+            WITH LatestPerf AS (
+                SELECT 
+                    application_id,
+                    result
+                FROM (
+                    SELECT *,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY application_id
+                            ORDER BY updated_at DESC
+                        ) AS rn
+                    FROM interview_performance
+                ) t
+                WHERE rn = 1
+            )
             SELECT 
                 app.application_id,
                 app.job_id,
@@ -227,7 +251,10 @@ def get_all_applicants(db: Session) -> List[dict]:
                 app.assigned_manager,
                 app.comments,
                 app.updated_at AS app_updated_at,
-                
+
+                -- latest result from interview_performance
+                lp.result AS result,
+
                 a.applicant_id AS a_applicant_id,
                 a.first_name,
                 a.last_name,
@@ -246,7 +273,10 @@ def get_all_applicants(db: Session) -> List[dict]:
                 a.created_at AS a_created_at,
                 a.updated_at AS a_updated_at
             FROM applications app
-            LEFT JOIN applicants a ON app.applicant_id = a.applicant_id
+            LEFT JOIN LatestPerf lp
+                ON app.application_id = lp.application_id
+            LEFT JOIN applicants a
+                ON app.applicant_id = a.applicant_id
             ORDER BY app.applied_date DESC
         """)
 
@@ -254,7 +284,7 @@ def get_all_applicants(db: Session) -> List[dict]:
         if not result:
             return []
 
-        applicants = []
+        applicants: List[dict] = []
         for row in result:
             applicants.append({
                 "application_id": row.get("application_id"),
@@ -270,6 +300,9 @@ def get_all_applicants(db: Session) -> List[dict]:
                 "assigned_manager": row.get("assigned_manager"),
                 "comments": row.get("comments"),
                 "updated_at": row.get("app_updated_at"),
+
+                # latest interview result (can be None)
+                "result": row.get("result"),
 
                 "first_name": row.get("first_name") or "Unknown",
                 "last_name": row.get("last_name") or "Applicant",
@@ -292,13 +325,14 @@ def get_all_applicants(db: Session) -> List[dict]:
         return applicants
 
     except Exception as e:
-        logging.error(f"Database error in get_all_applicants: {e}")
+        logger.error(f"Database error in get_all_applicants: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch applicants.")
 
 
 def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
     """
     Fetch applications + applicant data for a specific job_id.
+    Includes latest interview_performance.result (if any) per application.
     Returns list (possibly empty).
     """
     if job_id is None or job_id <= 0:
@@ -306,6 +340,20 @@ def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
 
     try:
         query = text("""
+            WITH LatestPerf AS (
+                SELECT 
+                    application_id,
+                    result
+                FROM (
+                    SELECT *,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY application_id
+                            ORDER BY updated_at DESC
+                        ) AS rn
+                    FROM interview_performance
+                ) t
+                WHERE rn = 1
+            )
             SELECT 
                 app.application_id,
                 app.job_id,
@@ -320,6 +368,9 @@ def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
                 app.assigned_manager,
                 app.comments,
                 app.updated_at AS app_updated_at,
+
+                -- latest result from interview_performance
+                lp.result AS result,
                 
                 a.applicant_id AS a_applicant_id,
                 a.first_name,
@@ -339,7 +390,10 @@ def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
                 a.created_at AS a_created_at,
                 a.updated_at AS a_updated_at
             FROM applications app
-            LEFT JOIN applicants a ON app.applicant_id = a.applicant_id
+            LEFT JOIN LatestPerf lp
+                ON app.application_id = lp.application_id
+            LEFT JOIN applicants a 
+                ON app.applicant_id = a.applicant_id
             WHERE app.job_id = :job_id
             ORDER BY app.applied_date DESC
         """)
@@ -365,6 +419,10 @@ def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
                 "comments": row.get("comments"),
                 "updated_at": row.get("app_updated_at"),
 
+                # Latest interview result (can be None)
+                "result": row.get("result"),
+
+                # Applicant (may be null)
                 "first_name": row.get("first_name") or "Unknown",
                 "last_name": row.get("last_name") or "Applicant",
                 "email": row.get("email") or "N/A",
@@ -386,5 +444,5 @@ def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
         return applicants
 
     except Exception as e:
-        logging.exception(f"Database error in get_applicants_by_job (job_id={job_id}): {e}")
+        logger.exception(f"Database error in get_applicants_by_job (job_id={job_id}): {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch applicants for job.")

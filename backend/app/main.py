@@ -83,4 +83,4 @@ def create_app() -> FastAPI:
 
 
 # This must be at module level
-app = create_app()
+app = create_app() 

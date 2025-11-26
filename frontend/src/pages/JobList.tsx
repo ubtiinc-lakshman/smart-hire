@@ -1,4 +1,4 @@
- // src/pages/JobList.tsx
+// src/pages/JobList.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import {
@@ -19,12 +19,11 @@ import { useNavigate } from "react-router-dom";
 /* ------------------------------- Types / URLs ------------------------------- */
 
 type Job = Record<string, any>;
+type Applicant = Record<string, any>;
 
-// const BACKEND_URL = "http://localhost:8000/api/v1/hr/jobs/";
-
-const BACKEND_URL = "http://localhost:8000/api/v1/hr/jobs/"
-// const APPLICANTS_URL =
-//   "http://localhost:8000/api/v1/applicants/applicants/job/";
+const BACKEND_URL = "http://localhost:8000/api/v1/hr/jobs/";
+const APPLICANTS_URL =
+  "http://127.0.0.1:8000/api/v1/applicants/applicants/job";
 
 /* ------------------------------- Helpers ----------------------------------- */
 
@@ -52,6 +51,23 @@ const statusClass = (s?: string) => {
     default:
       return "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300";
   }
+};
+
+const resultClass = (valueRaw: any) => {
+  const value = (valueRaw || "").toString().toLowerCase();
+  if (!value) {
+    return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"; // In progress
+  }
+  if (value === "selected" || value === "yes" || value === "strong_yes") {
+    return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200";
+  }
+  if (value === "rejected" || value === "no") {
+    return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200";
+  }
+  if (value === "hold" || value === "maybe") {
+    return "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200";
+  }
+  return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200";
 };
 
 /* ----------------------------- Portal + FilterDropdown ---------------------- */
@@ -203,9 +219,16 @@ export default function JobList() {
     status: "",
   });
   const [page, setPage] = useState(1);
-  // <-- show 10 records per page
   const perPage = 10;
   const [rawPayload, setRawPayload] = useState<any>(null);
+
+  // Inline applicants state (for plus icon)
+  const [expandedJobId, setExpandedJobId] = useState<number | null>(null);
+  const [jobApplicants, setJobApplicants] = useState<
+    Record<number, Applicant[]>
+  >({});
+  const [applicantsLoading, setApplicantsLoading] = useState(false);
+  const [applicantsError, setApplicantsError] = useState<string | null>(null);
 
   /* ---------------- Fetch jobs ---------------- */
   useEffect(() => {
@@ -240,6 +263,57 @@ export default function JobList() {
       cancelled = true;
     };
   }, []);
+
+  /* ---------------- Fetch applicants for a job (plus icon) ------------------ */
+
+  async function toggleJobApplicants(job: Job) {
+    const jobId = job.job_id;
+    if (!jobId) return;
+
+    // collapse if already open
+    if (expandedJobId === jobId) {
+      setExpandedJobId(null);
+      setApplicantsError(null);
+      return;
+    }
+
+    setExpandedJobId(jobId);
+    setApplicantsError(null);
+
+    // if already loaded once, don't refetch; just show
+    if (jobApplicants[jobId]) return;
+
+    setApplicantsLoading(true);
+    try {
+      const res = await fetch(`${APPLICANTS_URL}/${jobId}/applicants`, {
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+
+      let arr: Applicant[] = [];
+      if (Array.isArray(data)) arr = data;
+      else if (Array.isArray(data.applicants)) arr = data.applicants;
+      else if (Array.isArray(data.data)) arr = data.data;
+      else if (Array.isArray(data.items)) arr = data.items;
+
+      setJobApplicants((prev) => ({
+        ...prev,
+        [jobId]: arr,
+      }));
+    } catch (err: any) {
+      setApplicantsError(err instanceof Error ? err.message : String(err));
+      setJobApplicants((prev) => ({
+        ...prev,
+        [jobId]: [],
+      }));
+    } finally {
+      setApplicantsLoading(false);
+    }
+  }
 
   /* ---------------- Derived jobs + filters ---------------- */
 
@@ -294,7 +368,7 @@ export default function JobList() {
     setPage(1);
   }
 
-  /* ---------------- Applicants navigation ---------------- */
+  /* ---------------- Applicants navigation (Eye icon) ---------------- */
 
   function openApplicants(jobId: number, jobTitle?: string) {
     navigate(`/applicants/${jobId}`, { state: { jobTitle } });
@@ -472,66 +546,171 @@ export default function JobList() {
                       </td>
                     </tr>
                   ) : (
-                    pageItems.map((job) => (
-                      <tr
-                        key={job.job_id}
-                        className="hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
-                      >
-                        <td className="px-4 py-3 text-left">
-                          <div className="text-sm font-semibold text-gray-900 dark:text-white">
-                            {job.title}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
-                          {job.department || "-"}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
-                          {job.location || "-"}
-                        </td>
-                        <td className="px-4 py-3 text-left">
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
-                            {job.employment_type || "-"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white text-left">
-                          {job.openings ?? "-"}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-left text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                          {formatDate(job.posted_date)}
-                        </td>
-                        <td className="px-4 py-3 text-left">
-                          <span
-                            className={`inline-flex items-center justify-start px-2 py-1 rounded-full text-xs font-medium ${statusClass(
-                              job.status
-                            )}`}
-                          >
-                            {job.status || "-"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-left">
-                          <div className="flex items-start gap-3">
-                            <button
-                              onClick={() =>
-                                openApplicants(job.job_id, job.title)
-                              }
-                              className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                              title="View Applicants"
-                            >
-                              <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            </button>
-                            <button
-                              onClick={() =>
-                                navigate(`/cv-upload/${job.job_id}`)
-                              }
-                              className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                              title="Add Applicants"
-                            >
-                              <Plus className="w-4 h-4 text-green-600 dark:text-green-400" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                    pageItems.map((job) => {
+                      const isExpanded = expandedJobId === job.job_id;
+                      const applicants = jobApplicants[job.job_id] || [];
+
+                      return (
+                        <React.Fragment key={job.job_id}>
+                          <tr className="hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors">
+                            <td className="px-4 py-3 text-left">
+                              <div className="text-sm font-semibold text-gray-900 dark:text-white">
+                                {job.title}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
+                              {job.department || "-"}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
+                              {job.location || "-"}
+                            </td>
+                            <td className="px-4 py-3 text-left">
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+                                {job.employment_type || "-"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white text-left">
+                              {job.openings ?? "-"}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-left text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                              {formatDate(job.posted_date)}
+                            </td>
+                            <td className="px-4 py-3 text-left">
+                              <span
+                                className={`inline-flex items-center justify-start px-2 py-1 rounded-full text-xs font-medium ${statusClass(
+                                  job.status
+                                )}`}
+                              >
+                                {job.status || "-"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-left">
+                              <div className="flex items-start gap-3">
+                                {/* Eye → full applicants page */}
+                                <button
+                                  onClick={() =>
+                                    openApplicants(job.job_id, job.title)
+                                  }
+                                  className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                  title="View Applicants (full page)"
+                                >
+                                  <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                </button>
+
+                                {/* Plus → inline applicants under this row */}
+                                <button
+                                  onClick={() => toggleJobApplicants(job)}
+                                  className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                  title={
+                                    isExpanded
+                                      ? "Hide Applicants"
+                                      : "Show Applicants here"
+                                  }
+                                >
+                                  <Plus className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {/* Inline applicants row */}
+                          {isExpanded && (
+                            <tr>
+                              <td
+                                colSpan={8}
+                                className="px-6 py-4 bg-gray-50 dark:bg-gray-900"
+                              >
+                                {applicantsLoading ? (
+                                  <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-500 border-t-transparent" />
+                                    <span>Loading applicants...</span>
+                                  </div>
+                                ) : applicantsError ? (
+                                  <div className="text-xs text-red-600 dark:text-red-400">
+                                    Error loading applicants:{" "}
+                                    {applicantsError}
+                                  </div>
+                                ) : applicants.length === 0 ? (
+                                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                                    No applicants found for this job.
+                                  </div>
+                                ) : (
+                                  <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-hidden">
+                                    <table className="w-full text-xs">
+                                      <thead className="bg-gray-100 dark:bg-gray-800">
+                                        <tr>
+                                          <th className="px-3 py-2 text-left font-semibold">
+                                            Applicant Name
+                                          </th>
+                                          <th className="px-3 py-2 text-left font-semibold">
+                                            Email
+                                          </th>
+                                          <th className="px-3 py-2 text-left font-semibold">
+                                            Applied Date
+                                          </th>
+                                          <th className="px-3 py-2 text-left font-semibold">
+                                            Status
+                                          </th>
+                                          <th className="px-3 py-2 text-left font-semibold">
+                                            Result
+                                          </th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {applicants.map((a) => {
+                                          const name = `${a.first_name ?? ""} ${
+                                            a.last_name ?? ""
+                                          }`.trim() || "Unknown";
+
+                                          const resultLabel = a.result
+                                            ? a.result
+                                            : "In progress";
+                                          const resClasses = resultClass(
+                                            a.result
+                                          );
+
+                                          return (
+                                            <tr
+                                              key={
+                                                a.application_id ??
+                                                `${a.applicant_id}_${Math.random()}`
+                                              }
+                                              className="border-t border-gray-200 dark:border-gray-700"
+                                            >
+                                              <td className="px-3 py-2">
+                                                {name}
+                                              </td>
+                                              <td className="px-3 py-2">
+                                                {a.email || "-"}
+                                              </td>
+                                              <td className="px-3 py-2 whitespace-nowrap">
+                                                {formatDate(a.applied_date)}
+                                              </td>
+                                              <td className="px-3 py-2">
+                                                <span className="inline-flex px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-[11px]">
+                                                  {a.application_status || "-"}
+                                                </span>
+                                              </td>
+                                              <td className="px-3 py-2">
+                                                <span
+                                                  className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${resClasses}`}
+                                                >
+                                                  {resultLabel}
+                                                </span>
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

@@ -2837,6 +2837,63 @@ export default function Schedules() {
       )}
 
       {/* Resume PDF Modal */}
+      {resumeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={closeResumeModal}
+          />
+          <div className="relative w-full max-w-5xl bg-white dark:bg-gray-900 rounded-xl shadow-xl overflow-hidden border border-gray-300 dark:border-gray-700 flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Candidate Resume
+              </h3>
+              <button
+                onClick={closeResumeModal}
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+              >
+                <X className="w-5 h-5 text-gray-700 dark:text-gray-200" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-[60vh] max-h-[80vh]">
+              {resumeLoading ? (
+                <div className="h-full flex flex-col items-center justify-center gap-3">
+                  <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent" />
+                  <div className="text-sm text-gray-600 dark:text-gray-300">
+                    Loading resume...
+                  </div>
+                </div>
+              ) : resumeError ? (
+                <div className="p-6 text-sm text-red-600 dark:text-red-400">
+                  {resumeError}
+                </div>
+              ) : resumeUrl ? (
+                <iframe
+                  src={resumeUrl}
+                  title="Candidate Resume"
+                  className="w-full h-full"
+                />
+              ) : (
+                <div className="p-6 text-sm text-gray-700 dark:text-gray-200">
+                  No resume to display.
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex justify-end bg-white dark:bg-gray-800">
+              <button
+                onClick={closeResumeModal}
+                className="px-4 py-2 rounded-md border bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Resume PDF Modal */}
        {/* Resume PDF Modal */}
       {resumeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

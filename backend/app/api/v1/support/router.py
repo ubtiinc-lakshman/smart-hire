@@ -23,7 +23,7 @@ class SupportEmailRequest(BaseModel):
 # ---------- Low-level email sender (reused) ----------
  
 def _send_email(to: str, subject: str, html: str) -> None:
-    FROM = "balaji.kr@ubtiinc.com"  # what user will see as sender
+    FROM = "uiap8283@gmail.com"  # what user will see as sender
  
     # ⚠️ move these to environment variables in real life
     SMTP_USER = "uiap8283@gmail.com"
