@@ -57,10 +57,12 @@ async def bulk_applicants(
     resumes: List[UploadFile] = File(...),
     job_id: int = Form(...),
     source: str = Form(...),
+    first_name: str = Form(...),
+    last_name: str = Form(...),
     application_status: str = Form(...),
     expected_ctc: Optional[float] = Form(None),
     notice_period_days: Optional[int] = Form(None),
-    assigned_hr: Optional[int] = Form(None),
+    assigned_hr: Optional[int] = Form(11),
     assigned_manager: Optional[int] = Form(None),
     comments: Optional[str] = Form(None),
     skills: Optional[str] = Form(None),
@@ -95,8 +97,8 @@ async def bulk_applicants(
         meta = per_file_meta_map.get(filename)
 
         override_kwargs = {
-            "override_first_name": getattr(meta, "first_name", None) if meta else None,
-            "override_last_name": getattr(meta, "last_name", None) if meta else None,
+            "override_first_name": first_name,
+            "override_last_name": last_name,
             "override_email": getattr(meta, "email", None) if meta else None,
             "override_experience_years": getattr(meta, "experience_years", None) if meta else None,
             "skills": getattr(meta, "skills", None) if meta else skills,

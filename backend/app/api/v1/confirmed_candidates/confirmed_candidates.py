@@ -80,8 +80,10 @@ def create_confirmed_candidate(
 # ====================== READ ALL ======================
 @router.get("/", response_model=List[Dict[str, Any]])
 def get_confirmed_candidates(db: Session = Depends(get_db)):
-    query = text("""
-        SELECT * FROM confirmed_candidates
+    query = text("""  
+SELECT CC.*,concat(APN.first_name,' ',APN.last_name) as Name FROM confirmed_candidates CC
+        join applications on CC.application_id=applications.application_id
+        join applicants APN on applications.applicant_id=APN.applicant_id
         ORDER BY created_at DESC
     """)
     result = db.execute(query).mappings().fetchall()

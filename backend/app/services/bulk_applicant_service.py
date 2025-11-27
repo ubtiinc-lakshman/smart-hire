@@ -508,8 +508,8 @@ def create_applicant_from_pdf(
 
         # prefer override values, else parsed resume values
         email_to_use = (override_email or "").strip() or parsed.get("email") or ""
-        first_name_to_use = (override_first_name or "").strip() or parsed.get("first_name") or ""
-        last_name_to_use = (override_last_name or "").strip() or parsed.get("last_name") or ""
+        first_name_to_use = override_first_name
+        last_name_to_use = override_last_name
         skills_to_use = (skills or "").strip() or parsed.get("skills") or ""
         experience_years_to_use = (
             override_experience_years

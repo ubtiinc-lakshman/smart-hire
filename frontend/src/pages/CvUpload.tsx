@@ -403,7 +403,7 @@
 
 //     return (
 //       <div className="space-y-2">
-        
+
 //         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 //           <div>
 //             <Label className="text-xs">First name</Label>
@@ -947,7 +947,7 @@ const CvUpload: React.FC = () => {
     );
   }
 
-  const [openUpload, setOpenUpload] = useState(false);
+  const [openUpload, setOpenUpload] = useState(true);
   const [mode, setMode] = useState<"single" | "bulk">("single");
   const [selectedFiles, setSelectedFiles] = useState<UploadFile[]>([]);
   const [applicantData, setApplicantData] = useState<
@@ -1089,12 +1089,12 @@ const CvUpload: React.FC = () => {
     if (isUploading || selectedFiles.length === 0) return;
 
     // global validations
-    if (!source || !applicationStatus) {
+    if (!source || !applicationStatus || !applicantData[selectedFiles[0].id]?.firstName || !applicantData[selectedFiles[0].id]?.lastName) {
       setOpenUpload(false);
       await Swal.fire({
         icon: "warning",
         title: "Missing Fields",
-        text: "Both Source and Application Status are required.",
+        text: "Source, Application Status, First & Last name are required.",
         confirmButtonText: "OK",
         confirmButtonColor: linkedinBlue,
       });
@@ -1166,8 +1166,8 @@ const CvUpload: React.FC = () => {
           fileSkills.length > 0
             ? fileSkills
             : globalSkillsTrim.length > 0
-            ? globalSkillsTrim
-            : "";
+              ? globalSkillsTrim
+              : "";
 
         if (skillsToAppend) {
           formData.append("skills", skillsToAppend);
@@ -1508,26 +1508,26 @@ const CvUpload: React.FC = () => {
         style={{ backgroundImage: "url('/cv-background.jpg')" }}
       >
         <div className="max-w-3xl w-full -mt-16 mb-6 mx-4">
-  {jobId && (
-    <button
-      onClick={() => navigate(-1)}
-      className="inline-flex items-center gap-1 text-md text-blue-600 dark:text-blue-400 mb-4 hover:underline"
-    >
-      <span className="text-lg leading-none">←</span>
-      <span>Back</span>
-    </button>
-  )}
+          {jobId && (
+            <button
+              onClick={() => navigate(-1)}
+              className="inline-flex items-center gap-1 text-md text-blue-600 dark:text-blue-400 mb-4 hover:underline"
+            >
+              <span className="text-lg leading-none">←</span>
+              <span>Back</span>
+            </button>
+          )}
 
-  <div className="text-center bg-white/90 dark:bg-gray-900/90 p-8 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 backdrop-blur-md">
-    <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-200 flex items-center justify-center gap-3">
-      <Upload className="w-10 h-10 text-blue-600" />
-      SmartHire CV Management
-    </h1>
-    <p className="text-lg text-gray-700 dark:text-gray-300 mt-3">
-      Manage candidate resume effectively with single and bulk upload.
-    </p>
-  </div>
-</div>
+          <div className="text-center bg-white/90 dark:bg-gray-900/90 p-8 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 backdrop-blur-md">
+            <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-200 flex items-center justify-center gap-3">
+              <Upload className="w-10 h-10 text-blue-600" />
+              SmartHire CV Management
+            </h1>
+            <p className="text-lg text-gray-700 dark:text-gray-300 mt-3">
+              Manage candidate resume effectively with single and bulk upload.
+            </p>
+          </div>
+        </div>
 
         <div className="flex gap-6 mb-12 flex-wrap justify-center px-4">
           <Button
@@ -1541,7 +1541,7 @@ const CvUpload: React.FC = () => {
           {/* Delete CV button removed as requested */}
         </div>
 
-        <Dialog open={openUpload} onOpenChange={() => {}}>
+        <Dialog open={openUpload} onOpenChange={() => { }}>
           <DialogPortal>
             {/* Removed backdrop blur to match other modals */}
             <DialogOverlay className="fixed inset-0 z-50 bg-black/40" />
@@ -1558,14 +1558,13 @@ const CvUpload: React.FC = () => {
               </DialogHeader>
 
               <div className="mt-4 flex gap-3 justify-center">
-                {(["single", "bulk"] as const).map((m) => (
+                {(["single"] as const).map((m) => (
                   <div
                     key={m}
-                    className={`px-6 py-2.5 rounded-lg cursor-pointer transition-all font-medium capitalize ${
-                      mode === m
-                        ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500"
-                        : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600"
-                    }`}
+                    className={`px-6 py-2.5 rounded-lg cursor-pointer transition-all font-medium capitalize ${mode === m
+                      ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500"
+                      : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600"
+                      }`}
                     onClick={() => handleModeChange(m)}
                   >
                     {m === "single" ? "Single Upload" : "Bulk Upload"}
@@ -1592,13 +1591,7 @@ const CvUpload: React.FC = () => {
                             key: "lastName",
                             placeholder: "Doe",
                           },
-                          {
-                            label: "Email",
-                            icon: Mail,
-                            key: "email",
-                            placeholder: "john@example.com",
-                            type: "email",
-                          },
+
                         ].map(
                           ({
                             label,
@@ -1610,8 +1603,8 @@ const CvUpload: React.FC = () => {
                             const fileId = selectedFiles[0]?.id;
                             const rawValue = fileId
                               ? ((applicantData[fileId] as any)?.[
-                                  key as keyof ApplicantDetails
-                                ] ?? "")
+                                key as keyof ApplicantDetails
+                              ] ?? "")
                               : "";
                             const displayValue =
                               type === "number"
@@ -1627,9 +1620,7 @@ const CvUpload: React.FC = () => {
                                     <Icon className="w-3.5 h-3.5" />
                                   )}
                                   {label}{" "}
-                                  <span className="text-gray-400 text-xs">
-                                    (optional)
-                                  </span>
+                                  <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
                                   type={type ?? "text"}
@@ -1673,11 +1664,11 @@ const CvUpload: React.FC = () => {
                             value={
                               selectedFiles[0]?.id
                                 ? applicantData[selectedFiles[0].id]
-                                    ?.experienceYears
+                                  ?.experienceYears
                                   ? String(
-                                      applicantData[selectedFiles[0].id]
-                                        .experienceYears
-                                    )
+                                    applicantData[selectedFiles[0].id]
+                                      .experienceYears
+                                  )
                                   : ""
                                 : ""
                             }
@@ -1763,7 +1754,7 @@ const CvUpload: React.FC = () => {
                             className="h-9 text-sm"
                           />
                         </div>
-                        <div>
+                        {/* <div>
                           <Label className="text-xs">Assigned HR (id)</Label>
                           <Input
                             value={assignedHr}
@@ -1771,44 +1762,10 @@ const CvUpload: React.FC = () => {
                             placeholder="3"
                             className="h-9 text-sm"
                           />
-                        </div>
+                        </div> */}
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div>
-                          <Label className="text-xs">
-                            Assigned Manager (id)
-                          </Label>
-                          <Input
-                            value={assignedManager}
-                            onChange={(e) =>
-                              setAssignedManager(e.target.value)
-                            }
-                            placeholder="5"
-                            className="h-9 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">Comments</Label>
-                          <Input
-                            value={comments}
-                            onChange={(e) => setComments(e.target.value)}
-                            placeholder="Short comments"
-                            className="h-9 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">
-                            Skills (global optional)
-                          </Label>
-                          <Input
-                            value={globalSkills}
-                            onChange={(e) => setGlobalSkills(e.target.value)}
-                            placeholder="python,aws,django"
-                            className="h-9 text-sm"
-                          />
-                        </div>
-                      </div>
+
                     </div>
                   )}
 
@@ -1926,11 +1883,10 @@ const CvUpload: React.FC = () => {
 
                   <div
                     {...getRootProps()}
-                    className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all max-w-xl mx-auto ${
-                      isDragActive
-                        ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
-                        : "border-gray-300 dark:border-gray-600"
-                    }`}
+                    className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all max-w-xl mx-auto ${isDragActive
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                      : "border-gray-300 dark:border-gray-600"
+                      }`}
                   >
                     <input {...getInputProps()} />
                     <Upload className="w-12 h-12 mx-auto text-blue-600 dark:text-blue-400 mb-3" />

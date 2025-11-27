@@ -14,7 +14,9 @@ import {
   FileText,
 } from "lucide-react";
 
-const CONFIRMED_URL = "https://smarthire-api.azurewebsites.net/api/v1/confirmed-candidates";
+  const API_BASE = import.meta.env.VITE_API_BASE || "https://smarthire-api.azurewebsites.net";
+  const CONFIRMED_URL = `${API_BASE}/api/v1/confirmed-candidates`;
+
 
 type ConfirmedCandidate = {
   confirm_id: number;
@@ -910,10 +912,10 @@ export default function ConfirmedCandidates() {
             <table className="min-w-max divide-y divide-gray-300 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-900">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                    Confirm ID
+                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                    Candidate
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  {/*<th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Application ID
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
@@ -921,10 +923,10 @@ export default function ConfirmedCandidates() {
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Offer Accepted Date
-                  </th>
+                  </th>*/}
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Joining Date
-                  </th>
+                  </th> 
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Actual Joining Date
                   </th>
@@ -940,12 +942,12 @@ export default function ConfirmedCandidates() {
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Designation Offered
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  {/* <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Department
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Reporting Manager ID
-                  </th>
+                  </th> */}
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Background Check Status
                   </th>
@@ -958,16 +960,16 @@ export default function ConfirmedCandidates() {
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Created At
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  {/* <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Updated At
-                  </th>
+                  </th> */}
                   {/* NEW column header */}
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Offer Letter
                   </th>
-                  <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  {/* <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Actions
-                  </th>
+                  </th> */}
                 </tr>
               </thead>
 
@@ -996,8 +998,9 @@ export default function ConfirmedCandidates() {
                         className="hover:bg-gray-50 dark:hover:bg-gray-900 transition"
                       >
                         <td className="px-4 py-3 text-xs text-gray-900 dark:text-white whitespace-nowrap">
-                          {c.confirm_id}
+                          {c.Name}
                         </td>
+                        {/*
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.application_id}
                         </td>
@@ -1006,7 +1009,7 @@ export default function ConfirmedCandidates() {
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.offer_accepted_date)}
-                        </td>
+                        </td>*/}
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.joining_date)}
                         </td>
@@ -1029,12 +1032,12 @@ export default function ConfirmedCandidates() {
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.designation_offered || "-"}
                         </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
+                        {/* <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.department || "-"}
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.reporting_manager_id ?? "-"}
-                        </td>
+                        </td> */}
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.background_check_status || "-"}
                         </td>
@@ -1047,9 +1050,9 @@ export default function ConfirmedCandidates() {
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.created_at || undefined)}
                         </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
+                        {/* <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.updated_at || undefined)}
-                        </td>
+                        </td> */}
 
                         {/* NEW Offer Letter column cell */}
                         <td className="px-4 py-3 text-center">
@@ -1063,7 +1066,7 @@ export default function ConfirmedCandidates() {
                           </button>
                         </td>
 
-                        <td className="px-4 py-3 text-center">
+                        {/* <td className="px-4 py-3 text-center">
                           <button
                             type="button"
                             onClick={() => handleEditClick(c)}
@@ -1072,7 +1075,7 @@ export default function ConfirmedCandidates() {
                             <Edit3 className="w-3 h-3" />
                             Edit
                           </button>
-                        </td>
+                        </td> */}
                       </tr>
                     );
                   })}
