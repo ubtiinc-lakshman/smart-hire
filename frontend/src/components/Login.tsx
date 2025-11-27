@@ -120,6 +120,7 @@ const Login: React.FC = () => {
           background: "green",
           color: "white",
         });
+        navigate("/");
         
       } 
       else {
