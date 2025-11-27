@@ -19,3 +19,4 @@ Jinja2
 bcrypt
 pydantic[email]
 pymssql
+azure-storage-blob
