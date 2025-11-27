@@ -1,4 +1,3 @@
-
 // // src/pages/Schedules.tsx
 // import React, { useEffect, useMemo, useState } from "react";
 // import {
@@ -82,8 +81,6 @@
 // /**
 //  * formatTimeRange: Always formats times using TIMEZONE (Asia/Kolkata).
 //  * If start and end are same clock time in that timezone, returns single time.
-//  * Uses Intl.DateTimeFormat.formatToParts to reliably extract hour/minute/AMPM
-//  * in the target timezone (avoids depending on the browser's local TZ).
 //  */
 // const formatTimeRange = (startIso: string, endIso: string) => {
 //   try {
@@ -195,8 +192,25 @@
 //   }
 // };
 
+// /**
+//  * Helper: can interviewer give feedback now?
+//  * Requirement: feedback button should be enabled ONLY AFTER the scheduled
+//  * date & time is passed.
+//  * We’ll use scheduledStart as the interview time threshold.
+//  */
+// const canGiveFeedbackForSchedule = (s: Schedule) => {
+//   try {
+//     const interviewTime = new Date(s.scheduledStart);
+//     if (isNaN(interviewTime.getTime())) return true; // if bad date, don't block
+//     const now = new Date();
+//     return now.getTime() >= interviewTime.getTime();
+//   } catch {
+//     return true;
+//   }
+// };
+
 // const PAGE_SIZE = 10;
-// const API_HOST = "https://smarthire-api.azurewebsites.net";
+// const API_HOST = "http://localhost:8000";
 
 // export default function Schedules() {
 //   const stored = useMemo(() => {
@@ -241,7 +255,7 @@
 //   const [jobLoading, setJobLoading] = useState(false);
 //   const [jobError, setJobError] = useState<string | null>(null);
 
-//   // NEW: resume modal state
+//   // resume modal state
 //   const [resumeModalOpen, setResumeModalOpen] = useState(false);
 //   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
 //   const [resumeLoading, setResumeLoading] = useState(false);
@@ -357,6 +371,7 @@
 //         }
 //       );
 //       if (!resp.ok) {
+//         console.error("Performance API error:", resp.status);
 //         return null;
 //       }
 //       const json = await resp.json();
@@ -393,9 +408,8 @@
 
 //       if (!resp.ok) {
 //         const text = await resp.text();
-//         throw new Error(
-//           `Failed fetching schedules: ${resp.status} ${resp.statusText} - ${text}`
-//         );
+//         console.error("Schedules API error:", resp.status, text);
+//         throw new Error("Failed to fetch schedules");
 //       }
 
 //       const data = await resp.json();
@@ -454,10 +468,16 @@
 
 //       setSchedules(merged);
 //       setCurrentPage(1);
-//     } catch (err: any) {
+//     } catch (err) {
 //       console.error("fetchSchedules error:", err);
-//       setError(err?.message || "Unknown error while fetching schedules");
+//       setError("Unable to load schedules.");
 //       setSchedules([]);
+//       await Swal.fire({
+//         icon: "error",
+//         title: "Error",
+//         text: "Unable to load schedules. Please try again.",
+//         confirmButtonColor: "#dc2626",
+//       });
 //     } finally {
 //       setLoading(false);
 //     }
@@ -613,7 +633,8 @@
 
 //       if (!resp.ok) {
 //         const txt = await resp.text();
-//         throw new Error(`Failed to submit feedback: ${resp.status} - ${txt}`);
+//         console.error("Feedback API error:", resp.status, txt);
+//         throw new Error("Failed to submit feedback");
 //       }
 
 //       // Optimistic UI update: update result & status
@@ -650,13 +671,13 @@
 //       await fetchSchedules();
 
 //       closeFeedbackModal();
-//     } catch (err: any) {
+//     } catch (err) {
 //       console.error("Feedback save failed:", err);
 
-//       Swal.fire({
+//       await Swal.fire({
 //         icon: "error",
 //         title: "Error",
-//         text: err?.message || "Failed to save feedback",
+//         text: "Unable to save feedback. Please try again.",
 //         confirmButtonColor: "#dc2626",
 //       });
 //     } finally {
@@ -664,7 +685,7 @@
 //     }
 //   };
 
-//   // NEW: fetch jobs and find associated job for a schedule
+//   // fetch jobs and find associated job for a schedule
 //   const fetchAssociatedJob = async (schedule: Schedule): Promise<JobItem | null> => {
 //     setJobLoading(true);
 //     setJobError(null);
@@ -675,10 +696,10 @@
 //       });
 //       if (!resp.ok) {
 //         const txt = await resp.text();
-//         throw new Error(`Failed to fetch jobs: ${resp.status} ${txt}`);
+//         console.error("Jobs API error:", resp.status, txt);
+//         throw new Error("Failed to fetch jobs");
 //       }
 //       const json = await resp.json();
-//       // The API returns { active_jobs: [...] } or an array
 //       const arr: JobItem[] =
 //         json?.active_jobs && Array.isArray(json.active_jobs)
 //           ? json.active_jobs
@@ -693,7 +714,6 @@
 //         return null;
 //       }
 
-//       // Try to find by job_id from the schedule.__raw (common patterns)
 //       const raw = schedule.__raw ?? {};
 //       const candidateApp = raw.application ?? raw;
 //       const possibleJobId =
@@ -708,7 +728,6 @@
 //         if (found) return found;
 //       }
 
-//       // fallback: match by title (case-insensitive)
 //       const title = (
 //         candidateApp?.job?.title ||
 //         schedule.jobTitle ||
@@ -724,7 +743,6 @@
 //         if (foundByTitle) return foundByTitle;
 //       }
 
-//       // last resort: try partial-match
 //       if (title) {
 //         const partial = arr.find(
 //           (j) =>
@@ -734,12 +752,17 @@
 //         if (partial) return partial;
 //       }
 
-//       // nothing found
 //       setJobError("Associated job not found");
 //       return null;
-//     } catch (err: any) {
+//     } catch (err) {
 //       console.error("fetchAssociatedJob error:", err);
-//       setJobError(err?.message || "Failed to fetch jobs");
+//       setJobError("Unable to load job details.");
+//       await Swal.fire({
+//         icon: "error",
+//         title: "Error",
+//         text: "Unable to load job details. Please try again.",
+//         confirmButtonColor: "#dc2626",
+//       });
 //       return null;
 //     } finally {
 //       setJobLoading(false);
@@ -753,7 +776,6 @@
 //     setJobLoading(true);
 //     setJobError(null);
 
-//     // build a schedule-like object from raw when calling from the action
 //     const maybeSchedule: Schedule = mapBackendItemToSchedule(raw);
 //     try {
 //       const job = await fetchAssociatedJob(maybeSchedule);
@@ -763,6 +785,7 @@
 //         setJobViewRaw(job);
 //       }
 //     } catch (err) {
+//       console.error("openJobView error:", err);
 //       setJobViewRaw({ notFound: true, source: raw });
 //     } finally {
 //       setJobLoading(false);
@@ -776,7 +799,6 @@
 //     setJobLoading(false);
 //   };
 
-//   // NEW: close resume modal helper
 //   const closeResumeModal = () => {
 //     setResumeModalOpen(false);
 //     setResumeUrl(null);
@@ -784,10 +806,8 @@
 //     setResumeLoading(false);
 //   };
 
-//   // Updated: Open resume in popup and show PDF via iframe
-//   // API: /api/v1/applicants/applicants/{applicant_id}/resume
+//   // Open resume in popup and show PDF via iframe
 //   const openResume = async (raw: any) => {
-//     // Try to find applicant id in common places
 //     const appId =
 //       raw?.application?.applicant_id ??
 //       raw?.application?.applicantId ??
@@ -831,7 +851,8 @@
 
 //       if (!resp.ok) {
 //         const txt = await resp.text();
-//         throw new Error(`Failed to fetch resume: ${resp.status} - ${txt}`);
+//         console.error("Resume API error:", resp.status, txt);
+//         throw new Error("Failed to fetch resume");
 //       }
 
 //       const json = await resp.json();
@@ -841,11 +862,16 @@
 //         throw new Error("Resume URL not found in response");
 //       }
 
-//       // In your real API this will be a full URL to the PDF
 //       setResumeUrl(url);
-//     } catch (err: any) {
+//     } catch (err) {
 //       console.error("openResume error:", err);
-//       setResumeError(err?.message || "Unable to load resume");
+//       setResumeError("Unable to load resume.");
+//       await Swal.fire({
+//         icon: "error",
+//         title: "Error",
+//         text: "Unable to load resume. Please try again.",
+//         confirmButtonColor: "#dc2626",
+//       });
 //     } finally {
 //       setResumeLoading(false);
 //     }
@@ -1017,94 +1043,107 @@
 //                 )}
 
 //                 {!loading &&
-//                   pageData.map((s) => (
-//                     <tr
-//                       key={s.id}
-//                       className="hover:bg-gray-50 dark:hover:bg-gray-900 transition"
-//                     >
-//                       <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-//                         {s.jobTitle}
-//                       </td>
-//                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-300">
-//                         {s.candidateName}
-//                       </td>
-//                       <td className="px-6 py-4 text-sm">
-//                         <span
-//                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${levelBadgeClass(
-//                             s.level
-//                           )}`}
-//                         >
-//                           {s.level}
-//                         </span>
-//                       </td>
-//                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
-//                         {formatDate(s.scheduledStart)}
-//                       </td>
-//                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
-//                         {formatTimeRange(s.scheduledStart, s.scheduledEnd)}
-//                       </td>
+//                   pageData.map((s) => {
+//                     const feedbackAllowed = canGiveFeedbackForSchedule(s);
 
-//                       {/* Result column (color by result) */}
-//                       <td className="px-6 py-4 text-sm">
-//                         {s.result ? (
+//                     return (
+//                       <tr
+//                         key={s.id}
+//                         className="hover:bg-gray-50 dark:hover:bg-gray-900 transition"
+//                       >
+//                         <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
+//                           {s.jobTitle}
+//                         </td>
+//                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-300">
+//                           {s.candidateName}
+//                         </td>
+//                         <td className="px-6 py-4 text-sm">
 //                           <span
-//                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${resultBadgeClass(
-//                               s.result
+//                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${levelBadgeClass(
+//                               s.level
 //                             )}`}
 //                           >
-//                             {String(s.result).toUpperCase()}
+//                             {s.level}
 //                           </span>
-//                         ) : (
-//                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-//                             —
-//                           </span>
-//                         )}
-//                       </td>
+//                         </td>
+//                         <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
+//                           {formatDate(s.scheduledStart)}
+//                         </td>
+//                         <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
+//                           {formatTimeRange(s.scheduledStart, s.scheduledEnd)}
+//                         </td>
 
-//                       {/* Actions: icons-only with tooltips and colors */}
-//                       <td className="px-6 py-4 text-sm">
-//                         <div className="flex items-center gap-2">
-//                           {/* Feedback: purple-ish */}
-//                           <button
-//                             onClick={() => openFeedbackModal(s)}
-//                             title={
-//                               s.status === "completed"
-//                                 ? "Edit feedback"
-//                                 : "Add feedback"
-//                             }
-//                             aria-label={
-//                               s.status === "completed"
-//                                 ? "Edit feedback"
-//                                 : "Add feedback"
-//                             }
-//                             className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
-//                           >
-//                             <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-300" />
-//                           </button>
+//                         {/* Result column (color by result) */}
+//                         <td className="px-6 py-4 text-sm">
+//                           {s.result ? (
+//                             <span
+//                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${resultBadgeClass(
+//                                 s.result
+//                               )}`}
+//                             >
+//                               {String(s.result).toUpperCase()}
+//                             </span>
+//                           ) : (
+//                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+//                               —
+//                             </span>
+//                           )}
+//                         </td>
 
-//                           {/* Eye opens resume in popup (embedded PDF) */}
-//                           <button
-//                             onClick={() => openResume(s.__raw)}
-//                             title="View CV"
-//                             aria-label="View CV"
-//                             className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition shadow-sm"
-//                           >
-//                             <Eye className="w-4 h-4 text-gray-700 dark:text-gray-200" />
-//                           </button>
+//                         {/* Actions */}
+//                         <td className="px-6 py-4 text-sm">
+//                           <div className="flex items-center gap-2">
+//                             {/* Feedback button – enabled only AFTER interview time */}
+//                             <button
+//                               onClick={() => feedbackAllowed && openFeedbackModal(s)}
+//                               title={
+//                                 feedbackAllowed
+//                                   ? s.status === "completed"
+//                                     ? "Edit feedback"
+//                                     : "Add feedback"
+//                                   : "Feedback can be added after the interview time"
+//                               }
+//                               aria-label={
+//                                 feedbackAllowed
+//                                   ? s.status === "completed"
+//                                     ? "Edit feedback"
+//                                     : "Add feedback"
+//                                   : "Feedback disabled until interview time"
+//                               }
+//                               disabled={!feedbackAllowed}
+//                               className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 transition shadow-sm ${
+//                                 feedbackAllowed
+//                                   ? "hover:bg-gray-50 dark:hover:bg-gray-600"
+//                                   : "opacity-50 cursor-not-allowed"
+//                               }`}
+//                             >
+//                               <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-300" />
+//                             </button>
 
-//                           {/* FileText opens associated job */}
-//                           <button
-//                             onClick={() => openJobView(s.__raw)}
-//                             title="Associated job"
-//                             aria-label="Associated job"
-//                             className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
-//                           >
-//                             <FileText className="w-4 h-4 text-gray-700 dark:text-gray-200" />
-//                           </button>
-//                         </div>
-//                       </td>
-//                     </tr>
-//                   ))}
+//                             {/* Eye opens resume in popup (embedded PDF) */}
+//                             <button
+//                               onClick={() => openResume(s.__raw)}
+//                               title="View CV"
+//                               aria-label="View CV"
+//                               className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition shadow-sm"
+//                             >
+//                               <Eye className="w-4 h-4 text-gray-700 dark:text-gray-200" />
+//                             </button>
+
+//                             {/* FileText opens associated job */}
+//                             <button
+//                               onClick={() => openJobView(s.__raw)}
+//                               title="Associated job"
+//                               aria-label="Associated job"
+//                               className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm"
+//                             >
+//                               <FileText className="w-4 h-4 text-gray-700 dark:text-gray-200" />
+//                             </button>
+//                           </div>
+//                         </td>
+//                       </tr>
+//                     );
+//                   })}
 //               </tbody>
 //             </table>
 //           </div>
@@ -1535,65 +1574,7 @@
 //         </div>
 //       )}
 
-//       {/* Resume PDF Modal */}
-//       {resumeModalOpen && (
-//         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-//           <div
-//             className="absolute inset-0 bg-black/40"
-//             onClick={closeResumeModal}
-//           />
-//           <div className="relative w-full max-w-5xl bg-white dark:bg-gray-900 rounded-xl shadow-xl overflow-hidden border border-gray-300 dark:border-gray-700 flex flex-col">
-//             <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-//               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-//                 Candidate Resume
-//               </h3>
-//               <button
-//                 onClick={closeResumeModal}
-//                 className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-//               >
-//                 <X className="w-5 h-5 text-gray-700 dark:text-gray-200" />
-//               </button>
-//             </div>
-
-//             <div className="flex-1 min-h-[60vh] max-h-[80vh]">
-//               {resumeLoading ? (
-//                 <div className="h-full flex flex-col items-center justify-center gap-3">
-//                   <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent" />
-//                   <div className="text-sm text-gray-600 dark:text-gray-300">
-//                     Loading resume...
-//                   </div>
-//                 </div>
-//               ) : resumeError ? (
-//                 <div className="p-6 text-sm text-red-600 dark:text-red-400">
-//                   {resumeError}
-//                 </div>
-//               ) : resumeUrl ? (
-//                 <iframe
-//                   src={resumeUrl}
-//                   title="Candidate Resume"
-//                   className="w-full h-full"
-//                 />
-//               ) : (
-//                 <div className="p-6 text-sm text-gray-700 dark:text-gray-200">
-//                   No resume to display.
-//                 </div>
-//               )}
-//             </div>
-
-//             <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex justify-end bg-white dark:bg-gray-800">
-//               <button
-//                 onClick={closeResumeModal}
-//                 className="px-4 py-2 rounded-md border bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600"
-//               >
-//                 Close
-//               </button>
-//             </div>
-//           </div>
-//         </div>
-//       )}
-
-//       {/* Resume PDF Modal */}
-//        {/* Resume PDF Modal */}
+//       {/* Resume PDF Modal (single definition, no API raw text) */}
 //       {resumeModalOpen && (
 //         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
 //           <div
@@ -1639,10 +1620,18 @@
 //                 </div>
 //               )}
 //             </div>
+
+//             <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex justify-end bg-white dark:bg-gray-800">
+//               <button
+//                 onClick={closeResumeModal}
+//                 className="px-4 py-2 rounded-md border bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600"
+//               >
+//                 Close
+//               </button>
+//             </div>
 //           </div>
 //         </div>
 //       )}
-
 //     </div>
 //   );
 // }
@@ -1733,7 +1722,7 @@ interface JobItem {
   employment_type?: string;
   experience_required?: string;
   salary_range?: string;
-  jd?: string; // description field in your API example
+  jd?: string; // description
   key_skills?: string;
   additional_skills?: string;
   openings?: number;
@@ -1879,7 +1868,6 @@ const addDurationToIso = (isoDate: string, duration: string) => {
  * Helper: can interviewer give feedback now?
  * Requirement: feedback button should be enabled ONLY AFTER the scheduled
  * date & time is passed.
- * We’ll use scheduledStart as the interview time threshold.
  */
 const canGiveFeedbackForSchedule = (s: Schedule) => {
   try {
@@ -1893,7 +1881,7 @@ const canGiveFeedbackForSchedule = (s: Schedule) => {
 };
 
 const PAGE_SIZE = 10;
-const API_HOST = "https://smarthire-api.azurewebsites.net";
+const API_HOST = "http://localhost:8000";
 
 export default function Schedules() {
   const stored = useMemo(() => {
@@ -1932,7 +1920,7 @@ export default function Schedules() {
   const [attitudeScore, setAttitudeScore] = useState("");
   const [finalRating, setFinalRating] = useState("");
 
-  // job view modal (now shows associated job details)
+  // job view modal
   const [jobViewOpen, setJobViewOpen] = useState(false);
   const [jobViewRaw, setJobViewRaw] = useState<any | null>(null);
   const [jobLoading, setJobLoading] = useState(false);
@@ -2099,7 +2087,6 @@ export default function Schedules() {
       const items = Array.isArray(data) ? data : data.data ?? [];
       const mapped = items.map(mapBackendItemToSchedule);
 
-      // Merge performances in parallel
       const merged = await Promise.all(
         mapped.map(async (s) => {
           try {
@@ -2222,7 +2209,9 @@ export default function Schedules() {
     return "selected";
   };
 
-  const openFeedbackModal = (schedule: Schedule) => {
+  // OPEN FEEDBACK MODAL – also pull latest performance via API
+  const openFeedbackModal = async (schedule: Schedule) => {
+    // 1) Prefill from schedule (if already merged with performance)
     setSelectedSchedule(schedule);
     setFeedbackText(String(schedule.feedback ?? ""));
     setStrengths(String(schedule.strengths ?? ""));
@@ -2257,7 +2246,76 @@ export default function Schedules() {
       schedule.finalRating !== undefined ? String(schedule.finalRating) : ""
     );
 
+    // 2) Open modal immediately
     setFeedbackModalOpen(true);
+
+    // 3) Then try to load latest from performance view endpoint
+    try {
+      const perf = await fetchPerformanceBySchedule(schedule.id);
+      if (!perf) return;
+
+      setFeedbackText(String(perf.feedback ?? ""));
+      setStrengths(String(perf.strengths ?? ""));
+      setWeaknesses(String(perf.weaknesses ?? ""));
+      setResult(normalizeIncomingResult(perf.result ?? schedule.result));
+
+      setTechnicalScore(
+        perf.technical_score !== undefined
+          ? String(perf.technical_score)
+          : schedule.technicalScore !== undefined
+          ? String(schedule.technicalScore)
+          : ""
+      );
+      setCommunicationScore(
+        perf.communication_score !== undefined
+          ? String(perf.communication_score)
+          : schedule.communicationScore !== undefined
+          ? String(schedule.communicationScore)
+          : ""
+      );
+      setProblemSolvingScore(
+        perf.problem_solving_score !== undefined
+          ? String(perf.problem_solving_score)
+          : schedule.problemSolvingScore !== undefined
+          ? String(schedule.problemSolvingScore)
+          : ""
+      );
+      setDomainKnowledgeScore(
+        perf.domain_knowledge_score !== undefined
+          ? String(perf.domain_knowledge_score)
+          : schedule.domainKnowledgeScore !== undefined
+          ? String(schedule.domainKnowledgeScore)
+          : ""
+      );
+      setTeamFitScore(
+        perf.team_fit_score !== undefined
+          ? String(perf.team_fit_score)
+          : schedule.teamFitScore !== undefined
+          ? String(schedule.teamFitScore)
+          : ""
+      );
+      setAttitudeScore(
+        perf.attitude_score !== undefined
+          ? String(perf.attitude_score)
+          : schedule.attitudeScore !== undefined
+          ? String(schedule.attitudeScore)
+          : ""
+      );
+      setFinalRating(
+        perf.final_rating !== undefined
+          ? String(perf.final_rating)
+          : schedule.finalRating !== undefined
+          ? String(schedule.finalRating)
+          : ""
+      );
+    } catch (err) {
+      console.error(
+        "Failed to load existing performance for schedule",
+        schedule.id,
+        err
+      );
+      // Silent fail here; user can still input feedback manually
+    }
   };
 
   const closeFeedbackModal = () => {
@@ -2320,7 +2378,6 @@ export default function Schedules() {
         throw new Error("Failed to submit feedback");
       }
 
-      // Optimistic UI update: update result & status
       setSchedules((prev) =>
         prev.map((s) =>
           s.id === selectedSchedule.id
@@ -2350,13 +2407,10 @@ export default function Schedules() {
         confirmButtonColor: "#2563eb",
       });
 
-      // refresh to keep in sync with backend
       await fetchSchedules();
-
       closeFeedbackModal();
     } catch (err) {
       console.error("Feedback save failed:", err);
-
       await Swal.fire({
         icon: "error",
         title: "Error",
@@ -2368,8 +2422,9 @@ export default function Schedules() {
     }
   };
 
-  // fetch jobs and find associated job for a schedule
-  const fetchAssociatedJob = async (schedule: Schedule): Promise<JobItem | null> => {
+  const fetchAssociatedJob = async (
+    schedule: Schedule
+  ): Promise<JobItem | null> => {
     setJobLoading(true);
     setJobError(null);
     try {
@@ -2452,7 +2507,6 @@ export default function Schedules() {
     }
   };
 
-  // open job view: fetch associated job details and show modal
   const openJobView = async (raw: any) => {
     setJobViewRaw(null);
     setJobViewOpen(true);
@@ -2489,7 +2543,6 @@ export default function Schedules() {
     setResumeLoading(false);
   };
 
-  // Open resume in popup and show PDF via iframe
   const openResume = async (raw: any) => {
     const appId =
       raw?.application?.applicant_id ??
@@ -2591,10 +2644,10 @@ export default function Schedules() {
           </div>
         </div>
 
-        {/* Top filter bar: search | status chips | refresh */}
+        {/* Top filter bar */}
         <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-4">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            {/* Search (flexible) */}
+            {/* Search */}
             <div className="flex-1">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-300" />
@@ -2623,7 +2676,7 @@ export default function Schedules() {
               </div>
             </div>
 
-            {/* Status chips + Refresh grouped on same row */}
+            {/* Status chips + Refresh */}
             <div className="flex items-center gap-3 ml-auto">
               <div className="flex items-center gap-2 text-xs">
                 <span className="flex items-center gap-1 text-gray-500 dark:text-gray-400 mr-1">
@@ -2756,7 +2809,7 @@ export default function Schedules() {
                           {formatTimeRange(s.scheduledStart, s.scheduledEnd)}
                         </td>
 
-                        {/* Result column (color by result) */}
+                        {/* Result column */}
                         <td className="px-6 py-4 text-sm">
                           {s.result ? (
                             <span
@@ -2778,7 +2831,9 @@ export default function Schedules() {
                           <div className="flex items-center gap-2">
                             {/* Feedback button – enabled only AFTER interview time */}
                             <button
-                              onClick={() => feedbackAllowed && openFeedbackModal(s)}
+                              onClick={() =>
+                                feedbackAllowed && openFeedbackModal(s)
+                              }
                               title={
                                 feedbackAllowed
                                   ? s.status === "completed"
@@ -2803,7 +2858,7 @@ export default function Schedules() {
                               <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-300" />
                             </button>
 
-                            {/* Eye opens resume in popup (embedded PDF) */}
+                            {/* View CV */}
                             <button
                               onClick={() => openResume(s.__raw)}
                               title="View CV"
@@ -2813,7 +2868,7 @@ export default function Schedules() {
                               <Eye className="w-4 h-4 text-gray-700 dark:text-gray-200" />
                             </button>
 
-                            {/* FileText opens associated job */}
+                            {/* Associated job */}
                             <button
                               onClick={() => openJobView(s.__raw)}
                               title="Associated job"
@@ -3046,7 +3101,7 @@ export default function Schedules() {
         </div>
       )}
 
-      {/* Associated Job View Modal (opened by FileText icon) */}
+      {/* Associated Job View Modal */}
       {jobViewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40" onClick={closeJobView} />
@@ -3257,7 +3312,7 @@ export default function Schedules() {
         </div>
       )}
 
-      {/* Resume PDF Modal (single definition, no API raw text) */}
+      {/* Resume PDF Modal */}
       {resumeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div

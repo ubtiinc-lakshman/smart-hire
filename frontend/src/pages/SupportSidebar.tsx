@@ -60,9 +60,9 @@ type SupportSidebarProps = {
 };
 
 // 👇 Base URL of your backend API
-// For local dev: "https://smarthire-api.azurewebsites.net/api/v1"
+// For local dev: "http://localhost:8000/api/v1"
 // For your server: "http://98.70.241.194:8000/api/v1"
-const API_BASE_URL = "https://smarthire-api.azurewebsites.net/api/v1";
+const API_BASE_URL = "http://localhost:8000/api/v1";
 const SUPPORT_EMAIL_URL = `${API_BASE_URL}/support/send-email`;
 
 const SupportSidebar: React.FC<SupportSidebarProps> = ({ isOpen, onClose }) => {

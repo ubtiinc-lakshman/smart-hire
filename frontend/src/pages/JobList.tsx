@@ -13,17 +13,19 @@ import {
   Eye,
   Plus,
   ArrowLeft,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import Swal from "sweetalert2";
 
 /* ------------------------------- Types / URLs ------------------------------- */
 
 type Job = Record<string, any>;
 type Applicant = Record<string, any>;
 
-const BACKEND_URL = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs/";
+const BACKEND_URL = "http://localhost:8000/api/v1/hr/jobs/";
 const APPLICANTS_URL =
-  "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/job";
+  "http://localhost:8000/api/v1/applicants/applicants/job";
 
 /* ------------------------------- Helpers ----------------------------------- */
 
@@ -141,7 +143,7 @@ function FilterDropdown({
 
   return (
     <div className="relative">
-      {/* MAIN BUTTON: explicit text color for both modes */}
+      {/* MAIN BUTTON */}
       <button
         ref={buttonRef}
         onClick={() => setOpen((s) => !s)}
@@ -209,7 +211,7 @@ export default function JobList() {
 
   // Jobs state
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // start with loader
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
@@ -230,38 +232,44 @@ export default function JobList() {
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [applicantsError, setApplicantsError] = useState<string | null>(null);
 
-  /* ---------------- Fetch jobs ---------------- */
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(BACKEND_URL, {
-          headers: { "Content-Type": "application/json" },
-        });
-        if (!res.ok) {
-          const txt = await res.text();
-          throw new Error(txt || `HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        setRawPayload(data);
-        const arr = Array.isArray(data.active_jobs)
-          ? data.active_jobs
-          : Array.isArray(data.jobs)
-          ? data.jobs
-          : [];
-        if (!cancelled) setJobs(arr);
-      } catch (err) {
-        if (!cancelled)
-          setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        if (!cancelled) setLoading(false);
+  /* ---------------- Fetch jobs (initial + refresh) ---------------- */
+
+  const loadJobs = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(BACKEND_URL, {
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `HTTP ${res.status}`);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+      const data = await res.json();
+      setRawPayload(data);
+      const arr = Array.isArray(data.active_jobs)
+        ? data.active_jobs
+        : Array.isArray(data.jobs)
+        ? data.jobs
+        : [];
+      setJobs(arr);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      Swal.fire({
+        icon: "error",
+        title: "Failed to load jobs",
+        text: msg,
+      });
+      setJobs([]);
+      setError("Unable to load jobs. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /* ---------------- Fetch applicants for a job (plus icon) ------------------ */
@@ -357,6 +365,13 @@ export default function JobList() {
     return filteredJobs.slice(start, start + perPage);
   }, [filteredJobs, page]);
 
+  // keep page in range if filters change
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
+
   function clearAll() {
     setSearchQuery("");
     setFilters({
@@ -376,10 +391,18 @@ export default function JobList() {
 
   /* ---------------------------- JOBS VIEW ---------------------------- */
 
+  // for footer text like "Showing 1 to 10 of 29 jobs"
+  const startIndex =
+    filteredJobs.length === 0 ? 0 : (page - 1) * perPage + 1;
+  const endIndex =
+    filteredJobs.length === 0
+      ? 0
+      : Math.min(page * perPage, filteredJobs.length);
+
   return (
     <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       <div className="max-w-7xl mx-auto">
-        {/* Header intentionally removed per request - small spacer */}
+        {/* small spacer */}
         <div className="mb-2"></div>
 
         {/* Search + Filters */}
@@ -409,10 +432,21 @@ export default function JobList() {
             <div className="flex items-center gap-2">
               <button
                 onClick={clearAll}
-                className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors font-medium"
-                title="Clear all filters"
+                className="px-5 py-2.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs font-medium text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 whitespace-nowrap"
               >
                 Clear All Filters
+              </button>
+
+              {/* Purple Refresh like JD Approval page */}
+              <button
+                onClick={loadJobs}
+                disabled={loading}
+                className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-blue-700 text-white rounded-md text-xs font-semibold disabled:opacity-70 whitespace-nowrap"
+              >
+                <RefreshCw
+                  className={`w-4 h-5 ${loading ? "animate-spin" : ""}`}
+                />
+                Refresh
               </button>
             </div>
           </div>
@@ -477,285 +511,336 @@ export default function JobList() {
           </div>
         </div>
 
-        {/* Loading / Error */}
-        {loading && (
-          <div className="flex justify-center items-center py-16">
-            <div className="animate-spin rounded-full h-8 w-8 border-3 border-blue-500 border-t-transparent" />
-          </div>
-        )}
+        {/* Optional error banner */}
         {error && (
-          <div className="text-center py-12 text-red-600 dark:text-red-400">
-            <XCircle className="w-10 h-10 mx-auto mb-3" />
-            <div className="text-sm font-medium">Error loading jobs</div>
-            <div className="text-xs mt-1 text-gray-600 dark:text-gray-400">
-              {error}
-            </div>
+          <div className="mb-4 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg text-sm">
+            {error}
           </div>
         )}
 
-        {/* Jobs Table */}
-        {!loading && !error && (
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[800px]">
-                {/* TABLE HEAD */}
-                <thead className="bg-gray-50 dark:bg-gray-900">
+        {/* Jobs Table Card */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px]">
+              {/* TABLE HEAD */}
+              <thead className="bg-gray-50 dark:bg-gray-900">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Job Title
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Department
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Location
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Type
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Openings
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Posted
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Status
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                {/* Table loader row like JD Approval page */}
+                {loading && (
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Job Title
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Department
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Location
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Type
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Openings
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Posted
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Status
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-black dark:text-gray-300">
-                      Actions
-                    </th>
+                    <td
+                      colSpan={8}
+                      className="px-6 py-10 text-center text-sm text-gray-600 dark:text-gray-300"
+                    >
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="animate-spin rounded-full h-8 w-8 border-4 border-blue-500 border-t-transparent" />
+                        <span>Loading jobs...</span>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {pageItems.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={8}
-                        className="px-6 py-12 text-left text-gray-500 dark:text-gray-400"
-                      >
-                        <div className="flex flex-col items-start gap-2">
-                          <Search className="w-8 h-8 text-gray-300" />
-                          <div className="text-sm font-medium">
-                            No jobs found
-                          </div>
-                          <div className="text-xs">
-                            Try adjusting your search or filters
-                          </div>
+                )}
+
+                {!loading && pageItems.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="px-6 py-12 text-left text-gray-500 dark:text-gray-400"
+                    >
+                      <div className="flex flex-col items-start gap-2">
+                        <Search className="w-8 h-8 text-gray-300" />
+                        <div className="text-sm font-medium">
+                          No jobs found
                         </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    pageItems.map((job) => {
-                      const isExpanded = expandedJobId === job.job_id;
-                      const applicants = jobApplicants[job.job_id] || [];
+                        <div className="text-xs">
+                          Try adjusting your search or filters
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
 
-                      return (
-                        <React.Fragment key={job.job_id}>
-                          <tr className="hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors">
-                            <td className="px-4 py-3 text-left">
-                              <div className="text-sm font-semibold text-gray-900 dark:text-white">
-                                {job.title}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
-                              {job.department || "-"}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
-                              {job.location || "-"}
-                            </td>
-                            <td className="px-4 py-3 text-left">
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
-                                {job.employment_type || "-"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white text-left">
-                              {job.openings ?? "-"}
-                            </td>
-                            <td className="px-4 py-3 text-xs text-left text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                              {formatDate(job.posted_date)}
-                            </td>
-                            <td className="px-4 py-3 text-left">
-                              <span
-                                className={`inline-flex items-center justify-start px-2 py-1 rounded-full text-xs font-medium ${statusClass(
-                                  job.status
-                                )}`}
+                {!loading &&
+                  pageItems.length > 0 &&
+                  pageItems.map((job) => {
+                    const isExpanded = expandedJobId === job.job_id;
+                    const applicants = jobApplicants[job.job_id] || [];
+
+                    return (
+                      <React.Fragment key={job.job_id}>
+                        <tr className="hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors">
+                          <td className="px-4 py-3 text-left">
+                            <div className="text-sm font-semibold text-gray-900 dark:text-white">
+                              {job.title}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
+                            {job.department || "-"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-left text-gray-900 dark:text-white">
+                            {job.location || "-"}
+                          </td>
+                          <td className="px-4 py-3 text-left">
+                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+                              {job.employment_type || "-"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white text-left">
+                            {job.openings ?? "-"}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-left text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                            {formatDate(job.posted_date)}
+                          </td>
+                          <td className="px-4 py-3 text-left">
+                            <span
+                              className={`inline-flex items-center justify-start px-2 py-1 rounded-full text-xs font-medium ${statusClass(
+                                job.status
+                              )}`}
+                            >
+                              {job.status || "-"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-left">
+                            <div className="flex items-start gap-3">
+                              {/* Eye → full applicants page */}
+                              <button
+                                onClick={() =>
+                                  openApplicants(job.job_id, job.title)
+                                }
+                                className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                title="View Applicants (full page)"
                               >
-                                {job.status || "-"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-left">
-                              <div className="flex items-start gap-3">
-                                {/* Eye → full applicants page */}
-                                <button
-                                  onClick={() =>
-                                    openApplicants(job.job_id, job.title)
-                                  }
-                                  className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                                  title="View Applicants (full page)"
-                                >
-                                  <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                </button>
+                                <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                              </button>
 
-                                {/* Plus → inline applicants under this row */}
-                             <button
-                            onClick={() => navigate(`/cv-upload/${job.job_id}`)}
-                             className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                             title="Add Applicants"
-                           >
-                               <Plus className="w-4 h-4 text-green-600 dark:text-green-400" />
-                            </button>
+                              {/* Plus → go to CV upload */}
+                              <button
+                                onClick={() =>
+                                  navigate(`/cv-upload/${job.job_id}`)
+                                }
+                                className="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                                title="Add Applicants"
+                              >
+                                <Plus className="w-4 h-4 text-green-600 dark:text-green-400" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
 
-                              </div>
+                        {/* Inline applicants row */}
+                        {isExpanded && (
+                          <tr>
+                            <td
+                              colSpan={8}
+                              className="px-6 py-4 bg-gray-50 dark:bg-gray-900"
+                            >
+                              {applicantsLoading ? (
+                                <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-500 border-t-transparent" />
+                                  <span>Loading applicants...</span>
+                                </div>
+                              ) : applicantsError ? (
+                                <div className="text-xs text-red-600 dark:text-red-400">
+                                  Error loading applicants: {applicantsError}
+                                </div>
+                              ) : applicants.length === 0 ? (
+                                <div className="text-xs text-gray-600 dark:text-gray-400">
+                                  No applicants found for this job.
+                                </div>
+                              ) : (
+                                <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-hidden">
+                                  <table className="w-full text-xs">
+                                    <thead className="bg-gray-100 dark:bg-gray-800">
+                                      <tr>
+                                        <th className="px-3 py-2 text-left font-semibold">
+                                          Applicant Name
+                                        </th>
+                                        <th className="px-3 py-2 text-left font-semibold">
+                                          Email
+                                        </th>
+                                        <th className="px-3 py-2 text-left font-semibold">
+                                          Applied Date
+                                        </th>
+                                        <th className="px-3 py-2 text-left font-semibold">
+                                          Status
+                                        </th>
+                                        <th className="px-3 py-2 text-left font-semibold">
+                                          Result
+                                        </th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {applicants.map((a) => {
+                                        const name = `${a.first_name ?? ""} ${
+                                          a.last_name ?? ""
+                                        }`.trim() || "Unknown";
+
+                                        const resultLabel = a.result
+                                          ? a.result
+                                          : "In progress";
+                                        const resClasses = resultClass(a.result);
+
+                                        return (
+                                          <tr
+                                            key={
+                                              a.application_id ??
+                                              `${a.applicant_id}_${Math.random()}`
+                                            }
+                                            className="border-t border-gray-200 dark:border-gray-700"
+                                          >
+                                            <td className="px-3 py-2">
+                                              {name}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                              {a.email || "-"}
+                                            </td>
+                                            <td className="px-3 py-2 whitespace-nowrap">
+                                              {formatDate(a.applied_date)}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                              <span className="inline-flex px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-[11px]">
+                                                {a.application_status || "-"}
+                                              </span>
+                                            </td>
+                                            <td className="px-3 py-2">
+                                              <span
+                                                className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${resClasses}`}
+                                              >
+                                                {resultLabel}
+                                              </span>
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
                             </td>
                           </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
 
-                          {/* Inline applicants row */}
-                          {isExpanded && (
-                            <tr>
-                              <td
-                                colSpan={8}
-                                className="px-6 py-4 bg-gray-50 dark:bg-gray-900"
-                              >
-                                {applicantsLoading ? (
-                                  <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-500 border-t-transparent" />
-                                    <span>Loading applicants...</span>
-                                  </div>
-                                ) : applicantsError ? (
-                                  <div className="text-xs text-red-600 dark:text-red-400">
-                                    Error loading applicants:{" "}
-                                    {applicantsError}
-                                  </div>
-                                ) : applicants.length === 0 ? (
-                                  <div className="text-xs text-gray-600 dark:text-gray-400">
-                                    No applicants found for this job.
-                                  </div>
-                                ) : (
-                                  <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-hidden">
-                                    <table className="w-full text-xs">
-                                      <thead className="bg-gray-100 dark:bg-gray-800">
-                                        <tr>
-                                          <th className="px-3 py-2 text-left font-semibold">
-                                            Applicant Name
-                                          </th>
-                                          <th className="px-3 py-2 text-left font-semibold">
-                                            Email
-                                          </th>
-                                          <th className="px-3 py-2 text-left font-semibold">
-                                            Applied Date
-                                          </th>
-                                          <th className="px-3 py-2 text-left font-semibold">
-                                            Status
-                                          </th>
-                                          <th className="px-3 py-2 text-left font-semibold">
-                                            Result
-                                          </th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        {applicants.map((a) => {
-                                          const name = `${a.first_name ?? ""} ${
-                                            a.last_name ?? ""
-                                          }`.trim() || "Unknown";
-
-                                          const resultLabel = a.result
-                                            ? a.result
-                                            : "In progress";
-                                          const resClasses = resultClass(
-                                            a.result
-                                          );
-
-                                          return (
-                                            <tr
-                                              key={
-                                                a.application_id ??
-                                                `${a.applicant_id}_${Math.random()}`
-                                              }
-                                              className="border-t border-gray-200 dark:border-gray-700"
-                                            >
-                                              <td className="px-3 py-2">
-                                                {name}
-                                              </td>
-                                              <td className="px-3 py-2">
-                                                {a.email || "-"}
-                                              </td>
-                                              <td className="px-3 py-2 whitespace-nowrap">
-                                                {formatDate(a.applied_date)}
-                                              </td>
-                                              <td className="px-3 py-2">
-                                                <span className="inline-flex px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-[11px]">
-                                                  {a.application_status || "-"}
-                                                </span>
-                                              </td>
-                                              <td className="px-3 py-2">
-                                                <span
-                                                  className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${resClasses}`}
-                                                >
-                                                  {resultLabel}
-                                                </span>
-                                              </td>
-                                            </tr>
-                                          );
-                                        })}
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+          {/* Pagination (styled like JD Approval) */}
+          <div className="bg-gray-50 dark:bg-gray-900 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300">
+            <div className="text-center sm:text-left">
+              {filteredJobs.length === 0 ? (
+                <>Showing 0 of 0 jobs</>
+              ) : (
+                <>
+                  Showing{" "}
+                  <span className="font-medium">{startIndex}</span> to{" "}
+                  <span className="font-medium">{endIndex}</span> of{" "}
+                  <span className="font-medium">{filteredJobs.length}</span> jobs
+                </>
+              )}
             </div>
 
-            {/* Pagination */}
-            <div className="px-4 py-3 bg-gray-50 dark:bg-gray-900 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-600 dark:text-gray-300">
-              <div className="text-center sm:text-left">
-                Showing{" "}
-                <span className="font-medium">{pageItems.length}</span> of{" "}
-                <span className="font-medium">{filteredJobs.length}</span> jobs
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="text-xs">
-                  Page {page} of {totalPages}
-                </div>
-                <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1">
+              {/* Prev */}
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="p-2 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg
+                  className="w-5 h-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path
+                    d="M15 18l-6-6 6-6"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+
+              {/* Page numbers (max 5) */}
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum = i + 1;
+                if (totalPages > 5 && page > 3) {
+                  pageNum = page - 3 + i;
+                  if (pageNum > totalPages) pageNum = totalPages;
+                }
+                if (pageNum < 1) pageNum = 1;
+                return pageNum <= totalPages ? (
                   <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    key={pageNum}
+                    onClick={() => setPage(pageNum)}
+                    className={`px-3 py-1.5 rounded text-sm font-medium transition ${
+                      page === pageNum
+                        ? "bg-blue-600 text-white"
+                        : "hover:bg-gray-200 dark:hover:bg-gray-700"
+                    }`}
                   >
-                    Prev
+                    {pageNum}
                   </button>
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
+                ) : null;
+              }).filter(Boolean)}
+
+              {/* Next */}
+              <button
+                onClick={() =>
+                  setPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={page === totalPages}
+                className="p-2 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg
+                  className="w-5 h-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path
+                    d="M9 18l6-6-6-6"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Debug payload if no jobs */}
-        {!loading && !error && jobs.length === 0 && rawPayload && (
-          <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900 rounded-lg text-xs">
-            <div className="font-medium mb-1">
-              Debug: Backend returned no jobs
-            </div>
-            <pre className="max-h-32 overflow-auto whitespace-pre-wrap">
-              {JSON.stringify(rawPayload, null, 2)}
-            </pre>
-          </div>
-        )}
+        {/* Debug payload removed to avoid showing raw API in UI */}
+        {!loading && !error && jobs.length === 0 && rawPayload && null}
       </div>
     </div>
   );

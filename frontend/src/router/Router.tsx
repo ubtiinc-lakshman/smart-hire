@@ -9,10 +9,10 @@ import ForgotPassword from "../components/Auth/ForgotPassword";
 import ManagementDashboard from "../pages/ManagementDashboard";
 import Applicants from "../pages/Applicants";
 
-import Dashboard from "../pages/Dashboard";
+import ConfirmedCandidates from "../pages/ConfirmedCandidates";
+
 import HRDashboard from "../pages/HRDashboard";
 import JDCreation from "../pages/JDCreation";
-import JDUpload from "../pages/JDUpload";
 import CvUpload from "../pages/CvUpload";
 import HRJobCreation from "../pages/HRJobCreation";
 import Schedules from "../pages/Schedules";
@@ -42,19 +42,19 @@ const router = createBrowserRouter([
         element: <Home />,
         children: [
                     {
-            path: "/job-desc",
+            path: "jd/create",
             element: <JDCreation />,
           },
           {
-            path: "hr",
+            path: "dashboards/hr",
             element: <HRDashboard />,
           },
           {
-            path: "HRJobCreation",
+            path: "jobs/create",
             element: <HRJobCreation />,
           },  
                     {
-            path: "job-list",
+            path: "jobs",
             element: <JobList />,
           },
 
@@ -65,14 +65,10 @@ const router = createBrowserRouter([
 
 
           {
-            path: "/mgmtdashboard",
+            path: "dashboards/management",
             element: <ManagementDashboard />,
           },
-            {
-            path: "/jd-upload",
-            element: <JDUpload />,
-          },
-
+   
           {
             path: "applicants/:jobId",
              element: <Applicants />,
@@ -82,7 +78,7 @@ const router = createBrowserRouter([
              element: <Applicants />,
             },
           {
-            path: "jd-approvals",
+            path: "jd/approvals",
             element: <JDApprovalList />,
           },
 
@@ -95,6 +91,10 @@ const router = createBrowserRouter([
             path: "schedules",
             element: <Schedules />,
           },   
+          {
+            path:"applicants/confirmed",
+            element:<ConfirmedCandidates />
+          }
         ],
       },
     ],
