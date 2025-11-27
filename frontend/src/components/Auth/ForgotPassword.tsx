@@ -12,14 +12,12 @@ const ForgotPassword: React.FC = () => {
 
     const submitForgotPassword = async (event : React.FormEvent) => {
         event.preventDefault()
-        console.log('function received')
         setIsLoading(true);
 
         try {
             const client = getDiligenceFabricSDK();
 
             const response = await client.getAuthService().forgotPassword({email : workEmail});
-            console.log(response);
              
             if (response.StatusCode == 200) {
                 showToast("Email Send","success")

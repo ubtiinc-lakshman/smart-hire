@@ -72,7 +72,6 @@ const OfferLetterGeneratorRoute = () => {
     onSubmit: async (values) => {
       try {
         // handle save logic outside (API call / state updates) — keep as-is
-        console.log("[OfferLetter] submit", values);
         setOpenModal(false);
       } catch (error) {
         console.error("OfferLetter submit error:", error);
@@ -82,7 +81,7 @@ const OfferLetterGeneratorRoute = () => {
 
   useEffect(() => {
     // helpful dev log; remove if noisy
-    console.log("[OfferLetterGeneratorRoute] mounted, form values:", offerGenerateForm.values);
+    // console.log("[OfferLetterGeneratorRoute] mounted, form values:", offerGenerateForm.values);
   }, []);
 
   function resetToDefaults() {

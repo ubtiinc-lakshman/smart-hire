@@ -1109,7 +1109,6 @@ const ScheduleTimeline: React.FC<ScheduleTimelineProps> = ({
       allow_meeting_chat: "enabled",
     };
 
-    console.log("Meeting create payload:", payload);
 
     try {
       const res = await fetch(`${API_BASE}/api/v1/meetings/create`, {

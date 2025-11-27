@@ -22,6 +22,7 @@ import { getDiligenceFabricSDK } from "../services/DFService";
 import config from "../config/default.json";
 import { UBTILogo } from "../assets/UBTILogo";
 import SupportSidebar from "../pages/SupportSidebar";
+import { userNavigation } from "../lib/navhelper";
 
 // ================= ICON HELPER =================
 const getMenuIcon = (rawLabel: string) => {
@@ -54,7 +55,7 @@ const Home: React.FC = () => {
   const [username, setUsername] = useState("");
   const [openMenus, setOpenMenus] = useState<{ [key: number]: boolean }>({});
   const [isSupportOpen, setIsSupportOpen] = useState(false);
-  const [pageTitle, setPageTitle] = useState<string>("Schedules"); // 👈 page title from menu
+  const [pageTitle, setPageTitle] = useState<string>(""); // 👈 page title from menu
   const [isDark, setIsDark] = useState(
     () =>
       (localStorage.getItem("theme_mode")
@@ -63,7 +64,6 @@ const Home: React.FC = () => {
   );
 
   const menuLocation = config.PUBLIC_MENU_LOCATION;
-
   // === Theme handling ===
   useEffect(() => {
     const root = document.documentElement;
@@ -88,7 +88,31 @@ const Home: React.FC = () => {
       };
     }
   }, [isSupportOpen]);
+  const handleRoleNavigate = async () => {
+    const authenticatedClient = getDiligenceFabricSDK();
+    const response = JSON.parse(localStorage.getItem("userData") || "{}");
 
+    const userroleresponse = await authenticatedClient
+      .getApplicationRoleService()
+      .getUserAppRole({
+        tenantID: response.TenantID,
+        calledBy: response.UserID,
+        appID: config.DF_APP_ID,
+        appEnvironmentCODE: config.DF_AppEnvironmentCODE
+
+      }, "current");
+    const path = window.location.pathname.trim();
+    if (path === "/" || path === "") {
+      userNavigation(userroleresponse.Result, response.UserID, navigate, setPageTitle);
+    }
+  }
+  const handleAuthorization = async () => {
+    const authenticatedClient = getDiligenceFabricSDK();
+    let authzResponse = await authenticatedClient.getApplicationRoleService().isMenuAuthorized(window.location.pathname);
+    if (!authzResponse.isAuthorized && !authzResponse.empty) {
+      navigate("/error/forbidden");
+    }
+  }
   // === Fetch menu ===
   const fetchDataMenu = async () => {
     try {
@@ -139,6 +163,8 @@ const Home: React.FC = () => {
   };
 
   useEffect(() => {
+    handleAuthorization()
+    handleRoleNavigate();
     fetchDataMenu();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -186,7 +212,7 @@ const Home: React.FC = () => {
 
   const renderSidebarMenuItems = (menuItems: any[]) =>
     menuItems.map((item: any) => {
-      console.log(item)
+
       const isActive = item.AppMenuID === activeMenu;
       const isSubmenuOpen = openMenus[item.AppMenuID] || false;
 
@@ -194,11 +220,10 @@ const Home: React.FC = () => {
         <div key={item.AppMenuID} className="flex flex-col space-y-2">
           <button
             type="button"
-            className={`flex w-full items-center gap-3 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
-              isActive
-                ? "bg-[#5b21ff] text-white shadow-sm"
-                : "text-gray-200 dark:text-gray-300 hover:bg-gray-700/70"
-            }`}
+            className={`flex w-full items-center gap-3 px-3 py-2 rounded-md text-xs font-medium transition-colors ${isActive
+              ? "bg-[#5b21ff] text-white shadow-sm"
+              : "text-gray-200 dark:text-gray-300 hover:bg-gray-700/70"
+              }`}
             onClick={() => sideMenuhandleItemClick(item)}
           >
             <span className="flex-shrink-0 text-gray-300 dark:text-gray-100">
@@ -211,9 +236,8 @@ const Home: React.FC = () => {
                   e.stopPropagation();
                   handleToggle(item.AppMenuID);
                 }}
-                className={`ml-auto text-[10px] transition-transform ${
-                  isSubmenuOpen ? "rotate-90" : ""
-                }`}
+                className={`ml-auto text-[10px] transition-transform ${isSubmenuOpen ? "rotate-90" : ""
+                  }`}
               />
             )}
           </button>
@@ -243,20 +267,18 @@ const Home: React.FC = () => {
                 {getMenuIcon(item.AppMenuLabel || "")}
               </span>
               <span
-                className={`transition-colors ${
-                  isActive
-                    ? "text-[#5b21ff]"
-                    : "text-gray-800 dark:text-gray-100 group-hover:text-[#5b21ff]"
-                }`}
+                className={`transition-colors ${isActive
+                  ? "text-[#5b21ff]"
+                  : "text-gray-800 dark:text-gray-100 group-hover:text-[#5b21ff]"
+                  }`}
               >
                 {item.AppMenuLabel}
               </span>
               <span
-                className={`absolute left-0 -bottom-0.5 h-[2px] rounded-full transition-transform origin-left ${
-                  isActive
-                    ? "bg-[#5b21ff] scale-x-100"
-                    : "bg-[#5b21ff] scale-x-0 group-hover:scale-x-100"
-                } w-full`}
+                className={`absolute left-0 -bottom-0.5 h-[2px] rounded-full transition-transform origin-left ${isActive
+                  ? "bg-[#5b21ff] scale-x-100"
+                  : "bg-[#5b21ff] scale-x-0 group-hover:scale-x-100"
+                  } w-full`}
               />
             </button>
           </li>

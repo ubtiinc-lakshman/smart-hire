@@ -118,7 +118,7 @@ export default function HRJobCreation() {
       // Map manager_id -> department name
       const departmentMap: Record<number, string> = {
         11: "HR",
-        12: "TCW",
+        14: "TCW",
         13: "Power BI",
         10: "Azure Cloud Practice"
       };

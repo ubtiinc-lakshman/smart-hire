@@ -19,6 +19,7 @@ import Schedules from "../pages/Schedules";
 import JDApprovalList from "../pages/JDApprovalList";
 import JobList from "../pages/JobList";
 import OfferLetterGeneratorRoute from "../pages/OfferLetterGenerate"
+import ErrorForbidden403 from "../pages/Error403";
 
 const router = createBrowserRouter([
   {
@@ -38,10 +39,14 @@ const router = createBrowserRouter([
         element: <ForgotPassword />,
       },
       {
+        path: "error/forbidden",
+        element: <ErrorForbidden403 />,
+      },
+      {
         path: "/", // Home layout
         element: <Home />,
         children: [
-                    {
+          {
             path: "jd",
             element: <JDCreation />,
           },
@@ -52,48 +57,48 @@ const router = createBrowserRouter([
           {
             path: "jobs/create",
             element: <HRJobCreation />,
-          },  
-                    {
+          },
+          {
             path: "jobs",
             element: <JobList />,
           },
 
           {
             path: "/cv-upload/:job_id",
-            element: <CvUpload />, 
-          },   
+            element: <CvUpload />,
+          },
 
 
           {
             path: "dashboards/management",
             element: <ManagementDashboard />,
           },
-   
+
           {
             path: "applicants/:jobId",
-             element: <Applicants />,
-            },
-            {
+            element: <Applicants />,
+          },
+          {
             path: "applicants",
-             element: <Applicants />,
-            },
+            element: <Applicants />,
+          },
           {
             path: "jd/approvals",
             element: <JDApprovalList />,
           },
 
- 
+
           {
             path: "OfferLetterGenerate",
             element: <OfferLetterGeneratorRoute />,
-          },  
-               {
+          },
+          {
             path: "schedules",
             element: <Schedules />,
-          },   
+          },
           {
-            path:"applicants/confirmed",
-            element:<ConfirmedCandidates />
+            path: "applicants/confirmed",
+            element: <ConfirmedCandidates />
           }
         ],
       },

@@ -9,6 +9,7 @@ import { getDiligenceFabricSDK } from "../services/DFService";
 import config from "../config/default.json";
 import { useCookies } from 'react-cookie';
 import { FaEye, FaEyeSlash } from 'react-icons/fa'
+import { userNavigation } from "../lib/navhelper";
  
  
 const Toast = Swal.mixin({
@@ -101,7 +102,7 @@ const Login: React.FC = () => {
     try {
       setLoading(true);
       const client = getDiligenceFabricSDK();
- 
+       
       const response = await client.getAuthService().login(authRequest);
  
       if (rememberMe && authRequest.AuthenticationTypeCode == 'FORM') {
@@ -119,8 +120,8 @@ const Login: React.FC = () => {
           background: "green",
           color: "white",
         });
-        navigate("/");
-      }
+        
+      } 
       else {
         throw new Error(response.Message || "Login failed");
       }
