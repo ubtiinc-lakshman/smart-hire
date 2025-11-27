@@ -14,7 +14,7 @@ import {
   FileText,
 } from "lucide-react";
 
-const CONFIRMED_URL = "http://127.0.0.1:8000/api/v1/confirmed-candidates";
+const CONFIRMED_URL = "https://smarthire-api.azurewebsites.net/api/v1/confirmed-candidates";
 
 type ConfirmedCandidate = {
   confirm_id: number;

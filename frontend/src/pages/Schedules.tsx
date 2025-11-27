@@ -210,7 +210,7 @@
 // };
 
 // const PAGE_SIZE = 10;
-// const API_HOST = "http://localhost:8000";
+// const API_HOST = "https://smarthire-api.azurewebsites.net";
 
 // export default function Schedules() {
 //   const stored = useMemo(() => {
@@ -1881,7 +1881,7 @@ const canGiveFeedbackForSchedule = (s: Schedule) => {
 };
 
 const PAGE_SIZE = 10;
-const API_HOST = "http://localhost:8000";
+const API_HOST = "https://smarthire-api.azurewebsites.net";
 
 export default function Schedules() {
   const stored = useMemo(() => {

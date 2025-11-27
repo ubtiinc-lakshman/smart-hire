@@ -7,7 +7,7 @@
 // type Applicant = Record<string, any>;
 
 // const ALL_APPLICANTS_URL =
-//   "http://localhost:8000/api/v1/applicants/applicants/"; // endpoint that returns all applicants
+//   "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/"; // endpoint that returns all applicants
 // /* ------------------------------- Helpers ----------------------------------- */
 
 // const formatDate = (iso?: string) => {
@@ -945,7 +945,7 @@ import ScheduleTimeline from "./ScheduleTimeline";
 type Applicant = Record<string, any>;
 
 const ALL_APPLICANTS_URL =
-  "http://localhost:8000/api/v1/applicants/applicants/"; // endpoint that returns all applicants
+  "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/"; // endpoint that returns all applicants
 
 /* ------------------------------- Helpers ----------------------------------- */
 

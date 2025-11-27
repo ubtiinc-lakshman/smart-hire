@@ -56,7 +56,7 @@
  
 // const DEPARTMENTS = ["Fabric", "HR", "TCW","Power BI"] as const;
 // const DESIGNATIONS = ["Manager", "Senior Manager", "Lead", "Architect"] as const;
-// const API_BASE = "http://localhost:8000";
+// const API_BASE = "https://smarthire-api.azurewebsites.net";
  
 // const ScheduleTimeline: React.FC<ScheduleTimelineProps> = ({
 //   applicantId,
@@ -837,7 +837,7 @@ type ScheduledMeeting = {
 
 const DEPARTMENTS = ["Fabric", "HR", "TCW", "Power BI"] as const;
 const DESIGNATIONS = ["Manager", "Senior Manager", "Lead", "Architect"] as const;
-const API_BASE = "http://localhost:8000";
+const API_BASE = "https://smarthire-api.azurewebsites.net";
 
 const ScheduleTimeline: React.FC<ScheduleTimelineProps> = ({
   applicantId,

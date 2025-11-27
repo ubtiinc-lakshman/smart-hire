@@ -23,9 +23,9 @@ import Swal from "sweetalert2";
 type Job = Record<string, any>;
 type Applicant = Record<string, any>;
 
-const BACKEND_URL = "http://localhost:8000/api/v1/hr/jobs/";
+const BACKEND_URL = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs/";
 const APPLICANTS_URL =
-  "http://localhost:8000/api/v1/applicants/applicants/job";
+  "https://smarthire-api.azurewebsites.net/api/v1/applicants/applicants/job";
 
 /* ------------------------------- Helpers ----------------------------------- */
 

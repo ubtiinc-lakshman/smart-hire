@@ -51,7 +51,7 @@
 //   approved_date: string;
 // };
 
-// const API_BASE = "http://localhost:8000/api/v1/hr/jobs";
+// const API_BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 // const ITEMS_PER_PAGE = 7;
 // const VALID_HR_USER_ID = 10;
 
@@ -1208,7 +1208,7 @@ type NewJobPayload = {
   approved_date: string;
 };
 
-const API_BASE = "http://localhost:8000/api/v1/hr/jobs";
+const API_BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 const ITEMS_PER_PAGE = 7;
 const VALID_HR_USER_ID = 10;
 

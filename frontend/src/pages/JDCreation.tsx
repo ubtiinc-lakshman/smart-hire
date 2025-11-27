@@ -43,7 +43,7 @@ type JobRequestDto = {
   management_approval: boolean;
 };
 
-const BASE = "http://localhost:8000/api/v1/hr/jobs";
+const BASE = "https://smarthire-api.azurewebsites.net/api/v1/hr/jobs";
 //const BASE = "https://98.70.241.194/api/v1/hr/jobs"
 /* Helper */
 function formatDateShort(iso?: string) {
