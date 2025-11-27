@@ -405,6 +405,7 @@ def get_applicants_by_job(db: Session, job_id: int) -> List[dict]:
         applicants: List[dict] = []
         for row in result:
             applicants.append({
+                # Application
                 "application_id": row.get("application_id"),
                 "job_id": row.get("job_id"),
                 "applicant_id": row.get("applicant_id"),

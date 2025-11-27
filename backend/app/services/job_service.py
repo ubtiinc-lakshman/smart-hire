@@ -379,6 +379,16 @@ def get_all_approved_requests(db: Session, management_approval: Optional[bool] =
         # bubble up as HTTPException so callers get a proper 500
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                             detail=f"Failed to fetch job requests: {str(e)}")
+    
+
+
+
+
+
+
+
+
+
 
 
     

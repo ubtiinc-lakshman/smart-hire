@@ -9,6 +9,9 @@ from app.api.v1.users.router import router as users_router
 from app.api.v1.hr.job import router as hr_job_router
 from app.api.v1.applicants.router import router as applicants_router
 from app.api.v1.support.router import router as support_router
+from app.api.v1.meetings.router import router as meetings_router
+# in app/main.py
+from app.api.v1.confirmed_candidates.confirmed_candidates import router as confirmed_candidates_router
 
 
 # meetings router (new)
@@ -55,6 +58,12 @@ def create_app() -> FastAPI:
     app.include_router(applicants_router, prefix="/api/v1/applicants", tags=["Applicants"])
     app.include_router(support_router, prefix="/api/v1", tags=["Support"])
     app.include_router(meetings_router, prefix="/api/v1/meetings", tags=["Meetings"])
+    app.include_router(confirmed_candidates_router, prefix="/api/v1/confirmed-candidates", tags=["Confirmed Candidates"])
+
+
+
+
+
 
     # ==========================================
     #                TEST ROUTE
