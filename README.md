@@ -9,7 +9,7 @@
  
 </div>
  
-This application template can be used as a starter kit for building Diligence Fabric Framework based applications with the enhanced security and control provided by the DF.
+This application template can be used as a starter kit for building Diligence Fabric Framework based applications with the enhanced security and control provided by DF.
  
 ## Table of Contents
  
