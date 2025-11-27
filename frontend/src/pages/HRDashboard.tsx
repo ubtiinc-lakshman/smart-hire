@@ -12,7 +12,7 @@ import { RefreshCw, XCircle } from "lucide-react";
  * use your backend to generate a secure embed link and return it to the frontend.
  */
 
-const POWER_BI_IFRAME_URL = "https://app.fabric.microsoft.com/reportEmbed?reportId=d96ca13a-da1d-48d5-9d6c-d27f484c6186&autoAuth=true&ctid=008502d6-3f79-46f0-ab37-9354e3fe80ff" // <-- replace this with your Power BI iframe URL (required)
+const POWER_BI_IFRAME_URL = "https://app.fabric.microsoft.com/reportEmbed?reportId=59d35a1c-8a91-4994-b5ed-080c4b6d4f49&autoAuth=true&ctid=008502d6-3f79-46f0-ab37-9354e3fe80ff" // <-- replace this with your Power BI iframe URL (required)
 
 export default function HRDashboard() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -39,7 +39,7 @@ export default function HRDashboard() {
         <div className="flex items-start justify-between gap-4 mb-2">
           <div>
             {/* <h1 className="text-2xl font-semibold">Power BI Report</h1> */}
-            <p className="text-md text-gray-600 dark:text-gray-400 mt-1">Power BI report</p>
+            <p className="pl-3 text-md text-gray-600 dark:text-gray-400 mt-1">Power BI report</p>
           </div>
 
           <div className="flex items-center">

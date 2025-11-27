@@ -42,7 +42,7 @@ const router = createBrowserRouter([
         element: <Home />,
         children: [
                     {
-            path: "jd/create",
+            path: "jd",
             element: <JDCreation />,
           },
           {

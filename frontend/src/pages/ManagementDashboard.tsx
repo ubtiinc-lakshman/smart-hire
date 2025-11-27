@@ -1,3 +1,4 @@
+
 // src/pages/ManagementDashboard.tsx
 import React, { useRef, useState } from "react";
 import { RefreshCw, XCircle } from "lucide-react";
@@ -11,7 +12,7 @@ import { RefreshCw, XCircle } from "lucide-react";
  * use your backend to generate a secure embed link and return it to the frontend.
  */
 
-const POWER_BI_IFRAME_URL = "https://app.fabric.microsoft.com/reportEmbed?reportId=79e7c90c-d553-4727-b15d-062d75770f35&autoAuth=true&ctid=008502d6-3f79-46f0-ab37-9354e3fe80ff" // <-- replace this with your Power BI iframe URL (required)
+const POWER_BI_IFRAME_URL = "https://app.fabric.microsoft.com/reportEmbed?reportId=93287239-7e4f-49b2-9e61-1411d85b3c16&autoAuth=true&ctid=008502d6-3f79-46f0-ab37-9354e3fe80ff" // <-- replace this with your Power BI iframe URL (required)
 
 export default function ManagementDashboard() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -33,12 +34,16 @@ export default function ManagementDashboard() {
   }
 
   return (
-    <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div className="p-4 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       <div className="max-w-7xl mx-auto">
-        <div className="flex items-start justify-between gap-4 mb-6">
+        <div className="flex items-start justify-between gap-4 mb-2">
+          <div>
+            {/* <h1 className="text-2xl font-semibold">Power BI Report</h1> */}
+            <p className="pl-3 text-md text-gray-600 dark:text-gray-400 mt-1">Power BI report</p>
+          </div>
 
-          <div className="flex items-center gap-3">
-            {/* <button
+          <div className="flex items-center">
+            <button
               onClick={() => {
                 setError(null);
                 handleReload();
@@ -48,7 +53,7 @@ export default function ManagementDashboard() {
             >
               <RefreshCw className="w-4 h-4" />
               Refresh
-            </button> */}
+            </button>
           </div>
         </div>
 
@@ -58,7 +63,7 @@ export default function ManagementDashboard() {
               <XCircle className="w-12 h-12 text-red-500" />
               <div className="text-sm font-medium text-red-600 dark:text-red-400">{error ?? "No iframe URL provided."}</div>
               <div className="text-xs text-gray-600 dark:text-gray-400 text-center max-w-xl">
-                Add your Power BI iframe URL to <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">POWER_BI_IFRAME_URL</code> in <code>ManagementDashboard.tsx</code>.
+                Add your Power BI iframe URL to <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">POWER_BI_IFRAME_URL</code> in <code>HRDashboard.tsx</code>.
               </div>
             </div>
           ) : (
@@ -92,3 +97,4 @@ export default function ManagementDashboard() {
     </div>
   );
 }
+

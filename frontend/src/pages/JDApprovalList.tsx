@@ -868,7 +868,7 @@ export default function JDApprovalList() {
         11: "HR",
         12: "TCW",
         13: "Power BI",
-        14: "Fabric",
+        10: "Azure Cloud Practice",
       };
 
       setRows(

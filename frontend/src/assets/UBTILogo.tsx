@@ -118,12 +118,6 @@ export const UBTILogo: React.FC<LogoProps> = ({ size = "h-10" }) => (
     />
 
     {/* Brand text — always white */}
-    <span
-      className={`${
-        size === "h-20" ? "text-3xl" : "text-2xl"
-      } font-bold tracking-tight text-white`}
-    >
-      SmartHire
-    </span>
+
   </div>
 );
