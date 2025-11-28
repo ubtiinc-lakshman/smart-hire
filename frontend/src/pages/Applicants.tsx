@@ -225,7 +225,7 @@ function FilterDropdown({
   const getDefaultText = () => {
     switch (label) {
       case "status":
-        return "All statuses";
+        return "All status";
       case "employment type":
         return "All types";
       default:

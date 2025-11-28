@@ -187,7 +187,7 @@ class OnlineMeetingService:
             if missing_internal:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"The following attendees are expected to be internal users but were not found in users table: {', '.join(missing_internal)}"
+                    detail=f"The attendee emails should not be in internal domain. Please use external domain emails to schedule the interview"
                 )
 
             interviewer_ids_csv = ",".join(interviewer_emp_ids) if interviewer_emp_ids else None

@@ -190,7 +190,7 @@ function FilterDropdown({
   );
 
   const getDefaultText = () => {
-    if (label === "joining_status") return "All statuses";
+    if (label === "joining_status") return "All status";
     return `All ${label}s`;
   };
 
