@@ -12,11 +12,13 @@ import {
   Edit3,
   Trash2,
   FileText,
+  Plus,
+  ArrowLeft,
 } from "lucide-react";
 
-  const API_BASE = import.meta.env.VITE_API_BASE || "https://smarthire-api.azurewebsites.net";
-  const CONFIRMED_URL = `${API_BASE}/api/v1/confirmed-candidates`;
-
+const API_BASE =
+  import.meta.env.VITE_API_BASE || "https://smarthire-api.azurewebsites.net";
+const CONFIRMED_URL = `${API_BASE}/api/v1/confirmed-candidates`;
 
 type ConfirmedCandidate = {
   confirm_id: number;
@@ -36,9 +38,11 @@ type ConfirmedCandidate = {
   comments: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  Name?: string | null;
 };
 
 type FormState = {
+  application_id: string;
   offer_date: string;
   offer_accepted_date: string;
   joining_date: string;
@@ -124,7 +128,7 @@ function getStatusBadge(joiningStatusRaw: any): string {
   return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200";
 }
 
-/* -------- Portal + FilterDropdown (same style as Applicants) -------- */
+/* -------- Portal + FilterDropdown -------- */
 
 function Portal({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -253,6 +257,7 @@ function FilterDropdown({
 /* ---------------- Main page ---------------- */
 
 const emptyForm: FormState = {
+  application_id: "",
   offer_date: "",
   offer_accepted_date: "",
   joining_date: "",
@@ -268,12 +273,16 @@ const emptyForm: FormState = {
   comments: "",
 };
 
+type Mode = "list" | "edit" | "create";
+
 export default function ConfirmedCandidates() {
   const navigate = useNavigate();
 
   const [rows, setRows] = useState<ConfirmedCandidate[]>([]);
   const [loading, setLoading] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({ joining_status: "" });
@@ -284,17 +293,18 @@ export default function ConfirmedCandidates() {
 
   const nativeDateRef = useRef<HTMLInputElement | null>(null);
 
-  // inline edit state
+  const [mode, setMode] = useState<Mode>("list");
   const [selected, setSelected] = useState<ConfirmedCandidate | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const editCardRef = useRef<HTMLDivElement | null>(null);
 
   const openDatePicker = () => {
     nativeDateRef.current?.showPicker?.();
     nativeDateRef.current?.focus();
     nativeDateRef.current?.click();
   };
+
+  /* -------- API Calls -------- */
 
   async function fetchConfirmed() {
     setLoading(true);
@@ -311,7 +321,12 @@ export default function ConfirmedCandidates() {
       const data: ConfirmedCandidate[] = await res.json();
       setRows(data);
     } catch (err: any) {
-      setError(err instanceof Error ? err.message : String(err));
+      let msg = err instanceof Error ? err.message : String(err);
+      if (msg === "Failed to fetch") {
+        msg =
+          "Could not reach the server. Please check the backend URL or your network.";
+      }
+      setError(msg);
       setRows([]);
     } finally {
       setLoading(false);
@@ -324,6 +339,7 @@ export default function ConfirmedCandidates() {
 
   const populateFormFromSelected = (c: ConfirmedCandidate) => {
     setForm({
+      application_id: c.application_id?.toString() ?? "",
       offer_date: c.offer_date?.slice(0, 10) ?? "",
       offer_accepted_date: c.offer_accepted_date?.slice(0, 10) ?? "",
       joining_date: c.joining_date?.slice(0, 10) ?? "",
@@ -343,18 +359,29 @@ export default function ConfirmedCandidates() {
   const clearSelection = () => {
     setSelected(null);
     setForm(emptyForm);
+    setMode("list");
+    setError(null);
   };
 
   const handleEditClick = (c: ConfirmedCandidate) => {
     setSelected(c);
     populateFormFromSelected(c);
-    setTimeout(() => {
-      editCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 0);
+    setMode("edit");
+    setError(null);
+    setSuccess(null);
+  };
+
+  const handleCreateClick = () => {
+    setSelected(null);
+    setForm(emptyForm);
+    setMode("create");
+    setError(null);
+    setSuccess(null);
   };
 
   async function updateCandidate(confirmId: number) {
     const payload: Record<string, any> = {};
+
     if (form.offer_date) payload.offer_date = form.offer_date;
     if (form.offer_accepted_date)
       payload.offer_accepted_date = form.offer_accepted_date;
@@ -372,14 +399,15 @@ export default function ConfirmedCandidates() {
       payload.reporting_manager_id = Number(form.reporting_manager_id);
     if (form.background_check_status)
       payload.background_check_status = form.background_check_status;
+
     payload.preboarding_tasks_completed = form.preboarding_tasks_completed;
     if (form.comments) payload.comments = form.comments;
 
     const qs = buildQueryString(payload);
 
+    // IMPORTANT: no credentials: "include" to avoid CORS * + credentials issue
     const res = await fetch(`${CONFIRMED_URL}/${confirmId}?${qs}`, {
       method: "PUT",
-      credentials: "include",
     });
 
     if (!res.ok) {
@@ -390,16 +418,62 @@ export default function ConfirmedCandidates() {
 
     const updated: ConfirmedCandidate = await res.json();
     setRows((prev) =>
-      prev.map((c) => (c.confirm_id === confirmId ? updated : c))
+      prev.map((c) =>
+        c.confirm_id === confirmId
+          ? { ...updated, Name: c.Name ?? selected?.Name }
+          : c
+      )
     );
-    setSelected(updated);
-    populateFormFromSelected(updated);
+    setSelected((prev) => ({ ...updated, Name: prev?.Name ?? undefined }));
+  }
+
+  async function createCandidate() {
+    if (!form.application_id) {
+      throw new Error("Application ID is required");
+    }
+
+    const payload: Record<string, any> = {
+      application_id: Number(form.application_id),
+      preboarding_tasks_completed: form.preboarding_tasks_completed,
+    };
+
+    if (form.offer_date) payload.offer_date = form.offer_date;
+    if (form.offer_accepted_date)
+      payload.offer_accepted_date = form.offer_accepted_date;
+    if (form.joining_date) payload.joining_date = form.joining_date;
+    if (form.actual_joining_date)
+      payload.actual_joining_date = form.actual_joining_date;
+    if (form.joining_status) payload.joining_status = form.joining_status;
+    if (form.offer_letter_url) payload.offer_letter_url = form.offer_letter_url;
+    if (form.package_offered)
+      payload.package_offered = Number(form.package_offered);
+    if (form.designation_offered)
+      payload.designation_offered = form.designation_offered;
+    if (form.department) payload.department = form.department;
+    if (form.reporting_manager_id)
+      payload.reporting_manager_id = Number(form.reporting_manager_id);
+    if (form.background_check_status)
+      payload.background_check_status = form.background_check_status;
+    if (form.comments) payload.comments = form.comments;
+
+    const qs = buildQueryString(payload);
+
+    const res = await fetch(`${CONFIRMED_URL}/?${qs}`, {
+      method: "POST",
+    });
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => null);
+      const msg = errBody?.detail || `Failed to create: ${res.status}`;
+      throw new Error(msg);
+    }
+
+    await fetchConfirmed();
   }
 
   async function deleteCandidate(confirmId: number) {
     const res = await fetch(`${CONFIRMED_URL}/${confirmId}`, {
       method: "DELETE",
-      credentials: "include",
     });
 
     if (!res.ok && res.status !== 204) {
@@ -410,17 +484,35 @@ export default function ConfirmedCandidates() {
 
     setRows((prev) => prev.filter((c) => c.confirm_id !== confirmId));
     clearSelection();
+    setSuccess("Candidate record deleted successfully.");
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selected) return;
     setSaving(true);
     setError(null);
+    setSuccess(null);
+
     try {
-      await updateCandidate(selected.confirm_id);
+      if (mode === "edit" && selected) {
+        await updateCandidate(selected.confirm_id);
+        await fetchConfirmed();
+        setSuccess("Changes saved successfully.");
+      } else if (mode === "create") {
+        await createCandidate();
+        setSuccess("Candidate created successfully.");
+      }
+
+      setMode("list");
+      setSelected(null);
+      setForm(emptyForm);
     } catch (err: any) {
-      setError(err.message || "Update failed");
+      let msg = err?.message || "Save failed";
+      if (msg === "Failed to fetch") {
+        msg =
+          "Could not reach the server while saving. Please check the backend URL or your network.";
+      }
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -432,15 +524,18 @@ export default function ConfirmedCandidates() {
     try {
       await deleteCandidate(selected.confirm_id);
     } catch (err: any) {
-      setError(err.message || "Delete failed");
+      let msg = err?.message || "Delete failed";
+      if (msg === "Failed to fetch") {
+        msg =
+          "Could not reach the server while deleting. Please check the backend URL or your network.";
+      }
+      setError(msg);
     }
   };
 
-  /* ---- NEW: Generate Offer Letter handler ---- */
+  /* ---- Generate Offer Letter handler ---- */
 
   const handleGenerateOfferLetter = (c: ConfirmedCandidate) => {
-    // Navigates to your existing offer-letter page.
-    // You can adjust the route or state keys to match that component.
     navigate("/OfferLetterGenerate", {
       state: {
         confirmId: c.confirm_id,
@@ -488,6 +583,7 @@ export default function ConfirmedCandidates() {
           (c.joining_status || "").toString(),
           (c.background_check_status || "").toString(),
           (c.comments || "").toString(),
+          (c.Name || "").toString(),
         ];
         if (!fields.some((f) => f.toLowerCase().includes(q))) return false;
       }
@@ -512,160 +608,73 @@ export default function ConfirmedCandidates() {
     return filtered.slice(start, start + pageSize);
   }, [filtered, currentPage]);
 
-  /* ---------------------- Render ---------------------- */
+  /* ---------------------- Edit/Create view ---------------------- */
 
-  return (
-    <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">Confirmed Candidates</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              View and manage candidates who have received offers
-            </p>
-          </div>
-
-          <div className="flex gap-3 items-center">
+  if (mode === "edit" || mode === "create") {
+    const isEdit = mode === "edit";
+    return (
+      <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center justify-between mb-6">
             <button
-              onClick={() => fetchConfirmed()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm shadow-sm disabled:opacity-70"
-              disabled={loading}
+              onClick={clearSelection}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm"
             >
-              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {loading ? "Refreshing..." : "Refresh"}
+              <ArrowLeft className="w-4 h-4" />
+              Back to list
             </button>
-            <button
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm"
-            >
-              Back
-            </button>
-          </div>
-        </div>
-
-        {/* Search + Filters */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-3 mb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="relative w-full sm:flex-1 max-w-xl">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search by app id, confirm id, designation, department, status..."
-              className="w-full pl-9 pr-9 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            {searchQuery && (
+            {isEdit && selected && (
               <button
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded"
-                onClick={() => setSearchQuery("")}
+                type="button"
+                onClick={handleDeleteClick}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs border border-red-500 text-red-600 rounded-md hover:bg-red-50 dark:hover:bg-red-900/40"
               >
-                <X className="w-3 h-3 text-gray-500" />
+                <Trash2 className="w-3 h-3" />
+                Delete
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Joining status filter */}
-            <div className="w-44">
-              <FilterDropdown
-                label="joining_status"
-                options={uniqueJoiningStatuses}
-                value={filters.joining_status}
-                onChange={(v) => {
-                  setFilters((p) => ({ ...p, joining_status: v }));
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-blue-200 dark:border-blue-800 p-5">
+            <h2 className="text-xl font-semibold mb-1">
+              {isEdit ? "Edit Confirmed Candidate" : "Create Confirmed Candidate"}
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              {isEdit && selected
+                ? `Confirm ID: ${selected.confirm_id} • Application ID: ${selected.application_id}`
+                : "Fill the details to create a new confirmed candidate record."}
+            </p>
 
-            {/* Joining date filter */}
-            <div className="flex items-center gap-2">
-              <div
-                onClick={openDatePicker}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 cursor-pointer min-w-[160px]"
-                aria-hidden
-              >
-                <div className="text-xs text-gray-600 dark:text-gray-300 hidden sm:block">
-                  Joining date
-                </div>
-                <div className="flex-1 text-sm text-gray-700 dark:text-gray-200">
-                  {joiningDateFilter
-                    ? formatDateDisplay(joiningDateFilter)
-                    : "dd-mm-yyyy"}
-                </div>
-                <Calendar className="w-5 h-5 text-gray-400" />
+            {success && (
+              <div className="mb-4 rounded-md border border-green-500 bg-green-50 dark:bg-green-900/30 px-4 py-2 text-sm text-green-700 dark:text-green-200">
+                {success}
               </div>
-
-              <input
-                ref={nativeDateRef}
-                type="date"
-                value={joiningDateFilter as string}
-                onChange={(e) => {
-                  setJoiningDateFilter(e.target.value || "");
-                  setCurrentPage(1);
-                }}
-                className="sr-only"
-                aria-hidden
-              />
-
-              {joiningDateFilter && (
-                <button
-                  onClick={() => {
-                    setJoiningDateFilter("");
-                    setCurrentPage(1);
-                  }}
-                  title="Clear date"
-                  className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
-                >
-                  <X className="w-4 h-4 text-gray-500" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Inline edit card (above table) */}
-        {selected && (
-          <div
-            ref={editCardRef}
-            className="mb-6 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-blue-200 dark:border-blue-800 p-4"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  Edit Confirmed Candidate
-                </h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Confirm ID: {selected.confirm_id} &nbsp;•&nbsp; Application ID:{" "}
-                  {selected.application_id}
-                </p>
+            )}
+            {error && (
+              <div className="mb-4 rounded-md border border-red-500 bg-red-50 dark:bg-red-900/30 px-4 py-2 text-sm text-red-700 dark:text-red-200">
+                {error}
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleDeleteClick}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs border border-red-500 text-red-600 rounded-md hover:bg-red-50 dark:hover:bg-red-900/40"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={clearSelection}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs border rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
-                >
-                  <X className="w-3 h-3" />
-                  Close
-                </button>
-              </div>
-            </div>
+            )}
 
             <form onSubmit={handleSave} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Application ID
+                </label>
+                <input
+                  type="number"
+                  value={form.application_id}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, application_id: e.target.value }))
+                  }
+                  disabled={isEdit}
+                  className="w-full border rounded-md px-3 py-2 text-sm bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 disabled:bg-gray-100 disabled:dark:bg-gray-700/60"
+                  placeholder="Enter application ID"
+                  required={!isEdit}
+                />
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Dates */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Offer Date
@@ -728,7 +737,6 @@ export default function ConfirmedCandidates() {
                   />
                 </div>
 
-                {/* Status / package / designation / dept */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Joining Status
@@ -798,7 +806,6 @@ export default function ConfirmedCandidates() {
                   />
                 </div>
 
-                {/* URL / Manager / Background */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Offer Letter URL
@@ -845,7 +852,7 @@ export default function ConfirmedCandidates() {
                       }))
                     }
                     placeholder="Pending / Clear / Failed"
-                    className="w-full border rounded-md px-3 py-2 text-sm bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
+                  className="w-full border rounded-md px-3 py-2 text-sm bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
                   />
                 </div>
 
@@ -899,34 +906,163 @@ export default function ConfirmedCandidates() {
                   disabled={saving}
                   className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving
+                    ? isEdit
+                      ? "Saving..."
+                      : "Creating..."
+                    : isEdit
+                    ? "Save Changes"
+                    : "Create Candidate"}
                 </button>
               </div>
             </form>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------------- List view ---------------------- */
+
+  return (
+    <div className="min-h-screen p-6 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold">Confirmed Candidates</h1>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              View and manage candidates who have received offers
+            </p>
+          </div>
+
+          <div className="flex gap-3 items-center">
+            <button
+              onClick={handleCreateClick}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Add Candidate
+            </button>
+            <button
+              onClick={() => {
+                setSuccess(null);
+                fetchConfirmed();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm shadow-sm disabled:opacity-70"
+              disabled={loading}
+            >
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+            <button
+              onClick={() => navigate(-1)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm"
+            >
+              Back
+            </button>
+          </div>
+        </div>
+
+        {success && (
+          <div className="mb-4 rounded-md border border-green-500 bg-green-50 dark:bg-green-900/30 px-4 py-2 text-sm text-green-700 dark:text-green-200">
+            {success}
+          </div>
         )}
 
-        {/* Table card */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-3 mb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="relative w-full sm:flex-1 max-w-xl">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search by app id, confirm id, name, designation, department, status..."
+              className="w-full pl-9 pr-9 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {searchQuery && (
+              <button
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded"
+                onClick={() => setSearchQuery("")}
+              >
+                <X className="w-3 h-3 text-gray-500" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="w-44">
+              <FilterDropdown
+                label="joining_status"
+                options={uniqueJoiningStatuses}
+                value={filters.joining_status}
+                onChange={(v) => {
+                  setFilters((p) => ({ ...p, joining_status: v }));
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div
+                onClick={openDatePicker}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 cursor-pointer min-w-[160px]"
+                aria-hidden
+              >
+                <div className="text-xs text-gray-600 dark:text-gray-300 hidden sm:block">
+                  Joining date
+                </div>
+                <div className="flex-1 text-sm text-gray-700 dark:text-gray-200">
+                  {joiningDateFilter
+                    ? formatDateDisplay(joiningDateFilter)
+                    : "dd-mm-yyyy"}
+                </div>
+                <Calendar className="w-5 h-5 text-gray-400" />
+              </div>
+
+              <input
+                ref={nativeDateRef}
+                type="date"
+                value={joiningDateFilter as string}
+                onChange={(e) => {
+                  setJoiningDateFilter(e.target.value || "");
+                  setCurrentPage(1);
+                }}
+                className="sr-only"
+                aria-hidden
+              />
+
+              {joiningDateFilter && (
+                <button
+                  onClick={() => {
+                    setJoiningDateFilter("");
+                    setCurrentPage(1);
+                  }}
+                  title="Clear date"
+                  className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                >
+                  <X className="w-4 h-4 text-gray-500" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700">
           <div className="overflow-x-auto">
             <table className="min-w-max divide-y divide-gray-300 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-900">
                 <tr>
-                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Candidate
                   </th>
-                  {/*<th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Application ID
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                    Offer Date
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                    Offer Accepted Date
-                  </th>*/}
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Joining Date
-                  </th> 
+                  </th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Actual Joining Date
                   </th>
@@ -942,12 +1078,6 @@ export default function ConfirmedCandidates() {
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Designation Offered
                   </th>
-                  {/* <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                    Department
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                    Reporting Manager ID
-                  </th> */}
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Background Check Status
                   </th>
@@ -960,16 +1090,12 @@ export default function ConfirmedCandidates() {
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Created At
                   </th>
-                  {/* <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                    Updated At
-                  </th> */}
-                  {/* NEW column header */}
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Offer Letter
                   </th>
-                  {/* <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Actions
-                  </th> */}
+                  </th>
                 </tr>
               </thead>
 
@@ -977,7 +1103,7 @@ export default function ConfirmedCandidates() {
                 {loading && (
                   <tr>
                     <td
-                      colSpan={19}
+                      colSpan={20}
                       className="px-6 py-10 text-center text-sm text-gray-600 dark:text-gray-300"
                     >
                       <div className="flex flex-col items-center justify-center gap-2">
@@ -998,18 +1124,11 @@ export default function ConfirmedCandidates() {
                         className="hover:bg-gray-50 dark:hover:bg-gray-900 transition"
                       >
                         <td className="px-4 py-3 text-xs text-gray-900 dark:text-white whitespace-nowrap">
-                          {c.Name}
+                          {c.Name || "-"}
                         </td>
-                        {/*
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.application_id}
                         </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
-                          {formatDate(c.offer_date)}
-                        </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
-                          {formatDate(c.offer_accepted_date)}
-                        </td>*/}
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.joining_date)}
                         </td>
@@ -1032,12 +1151,6 @@ export default function ConfirmedCandidates() {
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.designation_offered || "-"}
                         </td>
-                        {/* <td className="px-4 py-3 text-xs whitespace-nowrap">
-                          {c.department || "-"}
-                        </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
-                          {c.reporting_manager_id ?? "-"}
-                        </td> */}
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.background_check_status || "-"}
                         </td>
@@ -1050,11 +1163,7 @@ export default function ConfirmedCandidates() {
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.created_at || undefined)}
                         </td>
-                        {/* <td className="px-4 py-3 text-xs whitespace-nowrap">
-                          {formatDate(c.updated_at || undefined)}
-                        </td> */}
 
-                        {/* NEW Offer Letter column cell */}
                         <td className="px-4 py-3 text-center">
                           <button
                             type="button"
@@ -1066,7 +1175,7 @@ export default function ConfirmedCandidates() {
                           </button>
                         </td>
 
-                        {/* <td className="px-4 py-3 text-center">
+                        <td className="px-4 py-3 text-center">
                           <button
                             type="button"
                             onClick={() => handleEditClick(c)}
@@ -1075,7 +1184,7 @@ export default function ConfirmedCandidates() {
                             <Edit3 className="w-3 h-3" />
                             Edit
                           </button>
-                        </td> */}
+                        </td>
                       </tr>
                     );
                   })}
@@ -1083,7 +1192,7 @@ export default function ConfirmedCandidates() {
                 {!loading && pageItems.length === 0 && (
                   <tr>
                     <td
-                      colSpan={19}
+                      colSpan={20}
                       className="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400"
                     >
                       <div className="flex flex-col items-center gap-2">
@@ -1102,7 +1211,6 @@ export default function ConfirmedCandidates() {
             </table>
           </div>
 
-          {/* Pagination footer */}
           <div className="bg-gray-50 dark:bg-gray-900 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between border-t border-gray-300 dark:border-gray-700">
             <div className="text-sm text-gray-700 dark:text-gray-300">
               Showing{" "}
