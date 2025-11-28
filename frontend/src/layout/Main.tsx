@@ -8,6 +8,7 @@ const Main: React.FC = () => {
       {/* <div className="flex-1"> */}
         <Outlet /> {/* This will render Home, Login, etc. */}
       {/* </div> */}
+      
     </div>
   );
 };

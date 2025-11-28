@@ -657,7 +657,7 @@ export default function ConfirmedCandidates() {
             )}
 
             <form onSubmit={handleSave} className="space-y-4">
-              <div>
+              {/* <div>
                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Application ID
                 </label>
@@ -672,7 +672,7 @@ export default function ConfirmedCandidates() {
                   placeholder="Enter application ID"
                   required={!isEdit}
                 />
-              </div>
+              </div> */}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -720,7 +720,7 @@ export default function ConfirmedCandidates() {
                     className="w-full border rounded-md px-3 py-2 text-sm bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
                   />
                 </div>
-                <div>
+                {/* <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Actual Joining Date
                   </label>
@@ -735,7 +735,7 @@ export default function ConfirmedCandidates() {
                     }
                     className="w-full border rounded-md px-3 py-2 text-sm bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
                   />
-                </div>
+                </div> */}
 
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -936,13 +936,13 @@ export default function ConfirmedCandidates() {
           </div>
 
           <div className="flex gap-3 items-center">
-            <button
+            {/* <button
               onClick={handleCreateClick}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm shadow-sm"
             >
               <Plus className="w-4 h-4" />
               Add Candidate
-            </button>
+            </button> */}
             <button
               onClick={() => {
                 setSuccess(null);
@@ -978,7 +978,7 @@ export default function ConfirmedCandidates() {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Search by app id, confirm id, name, designation, department, status..."
+              placeholder="Search by name, designation, department, status..."
               className="w-full pl-9 pr-9 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             {searchQuery && (
@@ -1057,15 +1057,15 @@ export default function ConfirmedCandidates() {
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Candidate
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  {/* <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Application ID
-                  </th>
+                  </th> */}
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Joining Date
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                  {/* <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Actual Joining Date
-                  </th>
+                  </th> */}
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     Joining Status
                   </th>
@@ -1126,15 +1126,15 @@ export default function ConfirmedCandidates() {
                         <td className="px-4 py-3 text-xs text-gray-900 dark:text-white whitespace-nowrap">
                           {c.Name || "-"}
                         </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
+                        {/* <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {c.application_id}
-                        </td>
+                        </td> */}
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.joining_date)}
                         </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap">
+                        {/* <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {formatDate(c.actual_joining_date)}
-                        </td>
+                        </td> */}
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-medium ${badgeClasses}`}
