@@ -1763,6 +1763,10 @@ const CvUpload: React.FC = () => {
                             className="h-9 text-sm"
                           />
                         </div> */}
+                        <div>
+                          <Label className="text-xs">Skills (optional)</Label>
+                          <Input value={globalSkills} onChange={(e) => setGlobalSkills(e.target.value)} placeholder="python,aws,django" className="h-9 text-sm" />
+                        </div>
                       </div>
 
 
