@@ -835,7 +835,7 @@ type ScheduledMeeting = {
   }>;
 };
 
-const DEPARTMENTS = ["Fabric", "HR", "TCW", "Power BI"] as const;
+const DEPARTMENTS = ["Azure Cloud Practice", "HR", "TCW", "Power BI"] as const;
 const DESIGNATIONS = ["Manager", "Senior Manager", "Lead", "Architect"] as const;
 const API_BASE = "https://smarthire-api.azurewebsites.net";
 
